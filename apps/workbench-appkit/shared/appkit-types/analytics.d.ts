@@ -52,6 +52,10 @@ declare module "@databricks/appkit-ui/react" {
           /** @sqlType DECIMAL(38,6) */
           other_growth_pct: number;
           /** @sqlType BOOLEAN */
+          growth_ok: boolean;
+          /** @sqlType BOOLEAN */
+          split_ok: boolean;
+          /** @sqlType BOOLEAN */
           opportunity: boolean;
           /** @sqlType INT */
           net_rank: number;
@@ -207,6 +211,8 @@ declare module "@databricks/appkit-ui/react" {
           same_form: boolean;
           /** @sqlType STRING */
           why: string;
+          /** @sqlType BOOLEAN */
+          why_is_ai: boolean;
           /** @sqlType INT */
           rk: number;
         }>;
@@ -275,6 +281,8 @@ declare module "@databricks/appkit-ui/react" {
           same_form: boolean;
           /** @sqlType STRING */
           reason: string;
+          /** @sqlType BOOLEAN */
+          reason_is_ai: boolean;
           /** @sqlType STRING */
           tp_name: string;
           /** @sqlType STRING */

@@ -91,6 +91,11 @@ product master (every product, active or not), because many subscription product
 **Check:** `SELECT source, count(*) FROM wb_cancel_mix GROUP BY 1` shows only `subscription_cancel_facts`;
 shares sum to about 100 for each subclass_key.
 
+## Step 5b. Snapshot the app tables
+Run `sql/core/68_workbench_snapshot.sql` with the runner. The app reads only the eight `*_snap` tables, so page loads
+take about two seconds instead of recomputing every view. Re-run it after any re-run of 65, 66 or 67, or after the
+source data refreshes. **Check:** eight `*_snap` tables exist and `SELECT * FROM wb_kpi_snap` returns one row.
+
 ## Step 6. Genie spaces
 Use the notebook `src/deploy_genie_spaces.py`. Always set the `only` widget. Without it the notebook creates every
 space in `genie/`, and most of them are for the mirror only.

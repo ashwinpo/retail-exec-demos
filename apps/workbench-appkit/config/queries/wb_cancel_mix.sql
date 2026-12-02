@@ -1,2 +1,2 @@
 -- @param wb_schema STRING = gnc_exec_mirror.dbx_exec_demo
-SELECT * FROM IDENTIFIER(:wb_schema || '.wb_cancel_mix')
+SELECT * FROM IDENTIFIER(:wb_schema || '.wb_cancel_mix_snap')
