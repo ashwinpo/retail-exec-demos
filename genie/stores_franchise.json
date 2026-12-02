@@ -1,0 +1,59 @@
+{
+  "title": "Stores & Franchise Performance",
+  "description": "Store operations view of store and operator performance, New Year readiness by store, reorder recommendations and missed sales. Synthetic demo data.",
+  "tables": [
+    "mv_store_traffic",
+    "mv_sales",
+    "brief_store_week",
+    "ny_store_readiness",
+    "act_reorder_recommendations",
+    "dim_store",
+    "model_assumptions"
+  ],
+  "instructions": "You answer store operations and franchise questions: store and operator performance, traffic and basket, store-level New Year readiness, and proposed reorder units. Use mv_store_traffic for transactions, average basket and identified share; mv_sales for net sales by store type, operator and region. Use brief_store_week for last 7 days vs last year per store (sales_vs_ly is the 7-day pace, not a certified comparable-store measure). Use ny_store_readiness for store x need-state readiness and act_reorder_recommendations for proposed units (status is Proposed; these are not orders). Operator means the franchise group for franchise stores and the company district group for company stores. Ask whether the user means company, franchise or all stores when it matters. Use the certified metric views first (mv_* objects); use plain tables only when no metric view covers the question. When a question uses a glossary term (Net Sales, Gross Margin %, GNC-Owned Brand Share, Need State, GLP-1 Companion, New Year Season, New Year Lift, Readiness, Weeks of Cover, Identified Share, Operator, Comparable Store, Missed Sales), use the definition in business_glossary and state the definition used in one line of the answer. Use directional language on exec answers: indexes, shares, lifts, pace vs last year and counts of stores. Do not quote precise dollar totals: round dollar figures to about two significant figures and say 'about'. For store or operator questions where company vs franchise changes the answer, and the question does not say which, ask one clarifying question before answering. Do not ask about store type for brand, category or need-state questions. Relative periods: 'last 4 weeks' means the 28 days to the data as-of date (the latest sale date). Compare with the same period last year unless asked otherwise. Pacing = net sales vs the same period last year. Do not forecast; expected New Year sales are a relative index. The data is synthetic demo data generated to look like GNC dev data. Tone: calm, constructive and forward-looking. Frame issues as opportunities to act (for example 'act now to capture the demand'). Never use words like crisis, emergency, alarming, urgent or 'running dry', and never use emoji. Lead with what is going well, then the two or three things to act on. When asked how a number is calculated, what it is based on, or how much to trust it, answer from business_glossary and model_assumptions: give the definition, the owner, and any assumption that applies (cite its id, e.g. A03) with what still has to be confirmed.",
+  "samples": [
+    "Which operators have the most stores at risk for the New Year season?",
+    "How do company and franchise stores compare on average basket this year?",
+    "Which stores are down the most against last year over the last 7 days?",
+    "What reorder units are proposed for At risk GLP-1 companion stores in region R11?",
+    "Which stores have the most estimated missed sales right now?",
+    "How does identified loyalty share differ between company and franchise stores?",
+    "Which regions have the most At risk store x need-state pairs?"
+  ],
+  "examples": [
+    [
+      "Average basket and identified share by store type, this year",
+      "SELECT `Store Type`, MEASURE(`Average Basket`) AS basket, MEASURE(`Identified Share`) AS identified_share FROM {catalog}.{schema}.mv_store_traffic WHERE `Year` = YEAR(DATE'{asof}') GROUP BY ALL"
+    ],
+    [
+      "Stores down most vs last year, last 7 days",
+      "SELECT store_id, operator_name, region, sales_vs_ly, need_states_at_risk FROM {catalog}.{schema}.brief_store_week ORDER BY sales_vs_ly ASC LIMIT 10"
+    ],
+    [
+      "Operators with most At risk pairs",
+      "SELECT operator_name, count_if(readiness = 'At risk') AS pairs_at_risk, count(*) AS pairs FROM {catalog}.{schema}.ny_store_readiness GROUP BY ALL ORDER BY pairs_at_risk DESC LIMIT 10"
+    ],
+    [
+      "Proposed reorder units for At risk pairs by need state",
+      "SELECT need_state, count(DISTINCT store_id) AS stores, sum(suggested_units) AS suggested_units FROM {catalog}.{schema}.act_reorder_recommendations WHERE readiness = 'At risk' AND status = 'Proposed' GROUP BY ALL ORDER BY suggested_units DESC"
+    ],
+    [
+      "Franchise vs company net sales pace",
+      "SELECT `Store Type`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Year` = YEAR(DATE'{asof}') GROUP BY ALL"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "Which region has the most At risk store x need-state pairs?",
+      "SELECT region, count_if(readiness = 'At risk') AS at_risk FROM {catalog}.{schema}.ny_store_readiness GROUP BY region ORDER BY at_risk DESC LIMIT 1"
+    ],
+    [
+      "What is the average basket for franchise stores this year?",
+      "SELECT MEASURE(`Average Basket`) AS basket FROM {catalog}.{schema}.mv_store_traffic WHERE `Store Type` = 'Franchise' AND `Year` = YEAR(DATE'{asof}')"
+    ],
+    [
+      "How many reorder recommendations are in Proposed status?",
+      "SELECT count(*) AS proposed FROM {catalog}.{schema}.act_reorder_recommendations WHERE status = 'Proposed'"
+    ]
+  ]
+}

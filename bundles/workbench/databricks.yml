@@ -1,0 +1,84 @@
+# Scoped bundle for the workbench app, its pipeline job and its Genie space.
+# Separate from the main bundle so deploys never touch the existing dashboards. Built into build/workbench-bundle by scripts/build_workbench_bundle.sh.
+bundle:
+  name: gnc-workbench
+
+variables:
+  catalog:
+    description: Catalog holding the demo schema
+  schema:
+    description: Demo schema (the only place the workbench writes)
+    default: dbx_exec_demo
+  warehouse_id:
+    description: SQL warehouse for the app and the pipeline
+  genie_space_id:
+    description: Genie space behind the Ask panel (set after the Genie task has created it)
+    default: ""
+
+resources:
+  apps:
+    assortment_workbench:
+      name: "assortment-workbench"
+      description: "Assortment & Science Workbench (synthetic data). Guided See, Check, Act, Done flow over governed tables."
+      source_code_path: ./apps/workbench
+      config:
+        command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+        env:
+          - name: WORKBENCH_CATALOG
+            value: ${var.catalog}
+          - name: WORKBENCH_SCHEMA
+            value: ${var.schema}
+          - name: WORKBENCH_WAREHOUSE_ID
+            value: ${var.warehouse_id}
+          - name: WORKBENCH_GENIE_SPACE_ID
+            value: ${var.genie_space_id}
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+
+  jobs:
+    workbench_pipeline:
+      name: "assortment-workbench pipeline"
+      description: "Need tags (ai_classify), embeddings and equivalent pairs (ai_decide), aggregates. Incremental: AI runs only on new or changed rows."
+      tasks:
+        - task_key: pipeline
+          notebook_task:
+            notebook_path: ./src/run_workbench.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+          environment_key: default
+        - task_key: genie
+          depends_on:
+            - task_key: pipeline
+          notebook_task:
+            notebook_path: ./src/deploy_genie_spaces.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              warehouse_id: ${var.warehouse_id}
+              only: workbench
+          environment_key: default
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+
+targets:
+  mirror:
+    default: true
+    mode: development
+    presets:
+      name_prefix: ""
+    variables:
+      catalog: gnc_exec_mirror
+      warehouse_id: 0445a0193dfde1c4
+  gnc_dev:
+    mode: production
+    presets:
+      name_prefix: ""
+    variables:
+      catalog: REPLACE_WITH_DEV_CATALOG
+      warehouse_id: REPLACE_WITH_DEV_WAREHOUSE_ID

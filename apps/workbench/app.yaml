@@ -1,0 +1,9 @@
+# Databricks App config. Environment values are set by the bundle (databricks.yml, resources.apps.assortment_workbench).
+# Local run: WORKBENCH_CATALOG=... WORKBENCH_SCHEMA=... WORKBENCH_WAREHOUSE_ID=... uvicorn app:app --port 8000
+command:
+  - uvicorn
+  - app:app
+  - --host
+  - 0.0.0.0
+  - --port
+  - "8000"

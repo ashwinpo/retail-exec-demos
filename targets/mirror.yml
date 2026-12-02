@@ -1,0 +1,15 @@
+targets:
+  mirror:
+    default: true
+    mode: development
+    presets:
+      name_prefix: ""
+    workspace:
+      host: https://<workspace-host>
+    variables:
+      catalog: gnc_exec_mirror
+      adapter: mirror
+      product_lookup: gnc_exec_mirror.lookup
+      build_synthetic: "true"
+      warehouse_id: 0445a0193dfde1c4
+

@@ -1,0 +1,78 @@
+# Assortment Workbench (AppKit). Two targets, one codebase.
+#   mirror  - the FEVM mirror workspace (synthetic data). Uses a local Databricks CLI profile, no host in this file.
+#   gnc_dev - customer dev workspace. Placeholders only: pass real values with --var or a local override file.
+bundle:
+  name: assortment-workbench-v2
+
+variables:
+  workspace_host:
+    description: Workspace URL for the gnc_dev target. Pass with --var workspace_host=<url>
+    default: https://REPLACE_WITH_DEV_WORKSPACE_HOST
+  warehouse_id:
+    description: SQL warehouse the app queries (CAN_USE)
+  genie_space_id:
+    description: Genie space behind the Ask panel (CAN_RUN)
+  postgres_branch:
+    description: Lakebase branch resource name, projects/{project}/branches/{branch}
+  postgres_database:
+    description: Lakebase database resource name, projects/{project}/branches/{branch}/databases/{database}
+  lakebase_endpoint:
+    description: Lakebase endpoint resource name, projects/{project}/branches/{branch}/endpoints/{endpoint}
+    default: ""
+  wb_schema:
+    description: Catalog.schema holding the wb_* views. Written to app.yaml by the deploy step
+    default: gnc_exec_mirror.dbx_exec_demo
+
+resources:
+  apps:
+    workbench:
+      name: assortment-workbench-v2
+      description: "GNC Assortment and Science Workbench: product swaps, development opportunities, expiring lots"
+      source_code_path: ./
+
+      lifecycle:
+        started: true
+
+      user_api_scopes:
+        - dashboards.genie
+
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: genie-space
+          genie_space:
+            name: Assortment & Science Workbench
+            space_id: ${var.genie_space_id}
+            permission: CAN_RUN
+        - name: postgres
+          postgres:
+            branch: ${var.postgres_branch}
+            database: ${var.postgres_database}
+            permission: CAN_CONNECT_AND_CREATE
+
+targets:
+  mirror:
+    default: true
+    workspace:
+      profile: gnc-exec-mirror
+    variables:
+      warehouse_id: 0445a0193dfde1c4
+      genie_space_id: 01f1edaaea06120cb91270bf12ce3527
+      postgres_branch: projects/workbench-decisions/branches/production
+      postgres_database: projects/workbench-decisions/branches/production/databases/databricks-postgres
+      lakebase_endpoint: projects/workbench-decisions/branches/production/endpoints/primary
+      wb_schema: gnc_exec_mirror.dbx_exec_demo
+
+  gnc_dev:
+    workspace:
+      host: ${var.workspace_host}
+    variables:
+      warehouse_id: REPLACE_WITH_DEV_WAREHOUSE_ID
+      genie_space_id: REPLACE_WITH_DEV_GENIE_SPACE_ID
+      postgres_branch: REPLACE_WITH_DEV_LAKEBASE_BRANCH
+      postgres_database: REPLACE_WITH_DEV_LAKEBASE_DATABASE
+      lakebase_endpoint: REPLACE_WITH_DEV_LAKEBASE_ENDPOINT
+      wb_schema: REPLACE_WITH_DEV_CATALOG.REPLACE_WITH_DEV_SCHEMA
+

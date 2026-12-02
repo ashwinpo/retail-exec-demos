@@ -1,0 +1,20 @@
+version: 1
+name: "Assortment Workbench"
+description: "Product swaps, development opportunities and expiring lots for the GNC assortment team. AppKit with analytics, Genie and Lakebase."
+
+resource_specs:
+  - name: "sql-warehouse"
+    description: "The SQL warehouse the app uses to read the wb_* views."
+    sql_warehouse_spec:
+      permission: "CAN_USE"
+  - name: "genie-space"
+    description: "The Genie space behind the Ask panel."
+    genie_space_spec:
+      permission: "CAN_RUN"
+  - name: "postgres"
+    description: "The Lakebase database for review decisions (schema app)."
+    postgres_spec:
+      permission: "CAN_CONNECT_AND_CREATE"
+
+user_api_scopes:
+  - "dashboards.genie"

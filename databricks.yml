@@ -1,0 +1,61 @@
+# GNC exec self-service demo (Dec 7). One codebase, two environments:
+#   mirror  - Databricks FEVM workspace, synthetic GNC-shaped silver
+#   gnc_dev - customer dev workspace; writes ONLY to the demo schema, reads the customer silver and lookup tables (read-only)
+bundle:
+  name: gnc-exec-demo
+
+variables:
+  catalog:
+    description: Catalog holding silver and the demo schema
+  schema:
+    description: Demo schema (the only place this bundle writes)
+    default: dbx_exec_demo
+  adapter:
+    description: Adapter SQL file in sql/adapters (mirror | gnc_dev)
+  product_lookup:
+    description: Catalog.schema with hierarchy_lvl1/2 product name lookups
+  build_synthetic:
+    description: Generate synthetic silver first (mirror only)
+    default: "false"
+  warehouse_id:
+    description: SQL warehouse for the dashboard and the workbench app (set per target)
+  franchise_lookup:
+    description: Catalog.schema holding the franchisee mapping table (customer env only)
+    default: none
+  franchisee_key:
+    description: Franchisee key column in the franchisee mapping table (customer env only)
+    default: none
+  genie_space_id:
+    description: Genie space behind the workbench Ask panel. Set after the Genie task has created the space (see docs/GENIE_CODE_PLAYBOOK.md)
+    default: ""
+
+resources:
+  dashboards:
+    new_year_readiness:
+      display_name: "New Year Readiness"
+      file_path: ./dashboards/new_year_readiness.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+
+  jobs:
+    gnc_exec_demo_build:
+      name: "gnc-exec-demo build"
+      tasks:
+        - task_key: build
+          notebook_task:
+            notebook_path: ./src/build.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              adapter: ${var.adapter}
+              product_lookup: ${var.product_lookup}
+              build_synthetic: ${var.build_synthetic}
+              franchise_lookup: ${var.franchise_lookup}
+              franchisee_key: ${var.franchisee_key}
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+
+include:
+  - targets/*.yml
+  - private/*.yml

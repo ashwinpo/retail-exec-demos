@@ -1,0 +1,14 @@
+# Customer dev target. Public placeholders only: the workspace host and the real warehouse id live in the private config (private/).
+# Catalog, schema and warehouse come from target variables. Replace the placeholders in the private file, never here.
+targets:
+  gnc_dev:
+    mode: production
+    presets:
+      name_prefix: ""
+    variables:
+      catalog: REPLACE_WITH_DEV_CATALOG
+      adapter: gnc_dev
+      product_lookup: REPLACE_WITH_DEV_CATALOG.lookup
+      build_synthetic: "false"
+      warehouse_id: REPLACE_WITH_DEV_WAREHOUSE_ID
+      genie_space_id: ""

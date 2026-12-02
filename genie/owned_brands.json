@@ -1,0 +1,53 @@
+{
+  "title": "Owned Brands & Margin",
+  "description": "Merchandising view of GNC-owned brand share, the margin gap to third-party brands and margin per 3 points of share moved. Synthetic demo data.",
+  "tables": [
+    "mv_owned_brand",
+    "mv_sales",
+    "dim_product",
+    "business_glossary",
+    "model_assumptions"
+  ],
+  "instructions": "You answer merchandising questions about GNC-owned (private label) brands: share, margin gap vs third-party, and the margin opportunity from moving 3 points of share. Use mv_owned_brand for owned share and margin measures (Margin Gained Per 3 Pts Owned Share is directional, not a forecast). Use mv_sales for net sales and time trends across brand owners. Use dim_product to look up products, brands and need state. Owned share is GNC-owned net sales over total net sales. Owned margin gap is in percentage points. Use the certified metric views first (mv_* objects); use plain tables only when no metric view covers the question. When a question uses a glossary term (Net Sales, Gross Margin %, GNC-Owned Brand Share, Need State, GLP-1 Companion, New Year Season, New Year Lift, Readiness, Weeks of Cover, Identified Share, Operator, Comparable Store, Missed Sales), use the definition in business_glossary and state the definition used in one line of the answer. Use directional language on exec answers: indexes, shares, lifts, pace vs last year and counts of stores. Do not quote precise dollar totals: round dollar figures to about two significant figures and say 'about'. For store or operator questions where company vs franchise changes the answer, and the question does not say which, ask one clarifying question before answering. Do not ask about store type for brand, category or need-state questions. Relative periods: 'last 4 weeks' means the 28 days to the data as-of date (the latest sale date). Compare with the same period last year unless asked otherwise. Pacing = net sales vs the same period last year. Do not forecast; expected New Year sales are a relative index. The data is synthetic demo data generated to look like GNC dev data. Tone: calm, constructive and forward-looking. Frame issues as opportunities to act (for example 'act now to capture the demand'). Never use words like crisis, emergency, alarming, urgent or 'running dry', and never use emoji. Lead with what is going well, then the two or three things to act on. When asked how a number is calculated, what it is based on, or how much to trust it, answer from business_glossary and model_assumptions: give the definition, the owner, and any assumption that applies (cite its id, e.g. A03) with what still has to be confirmed.",
+  "samples": [
+    "What share of protein sales is GNC-owned, and has it moved in the last 4 weeks?",
+    "Which categories have the largest GNC-owned margin advantage?",
+    "Where would moving 3 points of share to owned brands add the most margin?",
+    "How does GNC-owned gross margin compare with third-party by need state?",
+    "Which brands are the top third-party brands in protein?",
+    "What is the owned share in GLP-1 companions this year vs last?",
+    "Which categories have the lowest owned share but high sales?"
+  ],
+  "examples": [
+    [
+      "GNC-owned share and margin gap by category, trailing 12 months",
+      "SELECT `Category`, MEASURE(`GNC Owned Brand Share`) AS owned_share, MEASURE(`Owned Margin Gap Pts`) AS margin_gap_pts FROM {catalog}.{schema}.mv_owned_brand WHERE `Date` > DATE_SUB(DATE'{asof}', 365) GROUP BY ALL ORDER BY owned_share DESC"
+    ],
+    [
+      "Margin per 3 points by need state, this year",
+      "SELECT `Need State`, MEASURE(`Margin Gained Per 3 Pts Owned Share`) AS margin_per_3pts FROM {catalog}.{schema}.mv_owned_brand WHERE `Year` = YEAR(DATE'{asof}') GROUP BY ALL ORDER BY margin_per_3pts DESC"
+    ],
+    [
+      "Protein owned share by month, last 6 months",
+      "SELECT `Month`, MEASURE(`GNC Owned Brand Share`) AS owned_share FROM {catalog}.{schema}.mv_owned_brand WHERE `Need State` = 'Protein' AND `Date` > DATE_SUB(DATE'{asof}', 182) GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "Third-party protein brands by net sales",
+      "SELECT d.brand_name, SUM(s.net_sales) AS net_sales FROM {catalog}.{schema}.fact_sales_daily s JOIN {catalog}.{schema}.dim_product d ON d.product_id = s.product_id WHERE d.need_state = 'Protein' AND d.brand_owner = 'Third-party' AND s.business_date > DATE_SUB(DATE'{asof}', 365) GROUP BY ALL ORDER BY net_sales DESC LIMIT 10"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "What is the GNC-owned share of protein sales over the last 4 weeks?",
+      "SELECT MEASURE(`GNC Owned Brand Share`) AS owned_share FROM {catalog}.{schema}.mv_owned_brand WHERE `Need State` = 'Protein' AND `Date` > DATE_SUB(DATE'{asof}', 28)"
+    ],
+    [
+      "Which category has the largest owned margin gap in percentage points?",
+      "SELECT `Category`, MEASURE(`Owned Margin Gap Pts`) AS gap FROM {catalog}.{schema}.mv_owned_brand GROUP BY ALL ORDER BY gap DESC LIMIT 1"
+    ],
+    [
+      "Gross margin percentage for all products, this year",
+      "SELECT MEASURE(`Gross Margin Pct`) AS gm_pct FROM {catalog}.{schema}.mv_owned_brand WHERE `Year` = YEAR(DATE'{asof}')"
+    ]
+  ]
+}

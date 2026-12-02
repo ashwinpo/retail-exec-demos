@@ -1,0 +1,100 @@
+{
+  "title": "Merchandising: Brands & Inventory",
+  "description": "Merchandising view for the New Year season: GNC-owned and product momentum vs last year, need-state growth, and store cover for replenishment. Synthetic demo data as of the data as-of date.",
+  "tables": [
+    "mv_sales",
+    "mv_owned_brand",
+    "mv_new_year_readiness",
+    "merch_product_momentum",
+    "merch_store_cover",
+    "business_glossary",
+    "model_assumptions"
+  ],
+  "instructions": "You answer Merchandising questions for GNC about the New Year season: which GNC-owned and third-party products and need states are gaining momentum, where inventory is running low, and which stores need replenishment. The data is synthetic demo data generated to look like GNC data. Data as-of is the latest sale date (2026-11-22); 'last 13 weeks' means the 91 days to the as-of date, compared with the same 13 weeks a year earlier. 'Last 4 weeks' means the 28 days to the as-of date.\n\nSOURCES. Use the certified metric views first. mv_sales gives net sales, GNC-owned brand share, gross margin % and units by brand owner, category, need state, region and store type. mv_owned_brand gives owned vs third-party margin. mv_new_year_readiness gives Share At Risk and Weeks Of Cover by need state and region for the New Year season. Use two plain tables only where no metric view covers the question: merch_product_momentum (one row per product, stores with at least 20 stores selling) and merch_store_cover (one row per store x product, stores only). Product-level momentum excludes products sold in fewer than 20 stores, so totals from it will not match mv_sales; use mv_sales for totals and say so if asked.\n\nDEFINITIONS (state the one that applies in one line). Net sales: extended selling price after discounts, returns netted, excluding tax. Momentum: net sales in the last 13 weeks divided by the same 13 weeks last year, minus 1. GNC-owned brand share: GNC-owned (private label) net sales divided by total net sales. Weeks of cover: units on hand divided by average weekly units over the last 8 weeks. Low cover: under 3 weeks of cover. At risk (New Year readiness): under 3 weeks of cover on the expected New Year weekly units, a store x need-state pair.\n\nDO NOT group by Brand Owner when asking for GNC Owned Brand Share: the share is measured within each slice and returns 100% or blank per brand owner. Compare owned and third-party with Net Sales or momentum, not with the share measure. When ranking products for an executive list, use products with at least 100K net sales in the last 13 weeks so very small items do not lead.\n\nSTORE TYPE. Stores can be Company or Franchise. Show both in store lists and say which is which. Do not ask about store type unless the question is about which team acts on the stores and that changes the answer.\n\nROUNDING AND TONE. Round momentum and growth to whole percent. Round shares and rates to one decimal place. Dollars: 'about $X.XM' or 'about $XXXK'. Counts of stores as whole numbers. Calm, constructive and forward-looking. Lead with what is going well, then the two or three things to act on. Never use the words crisis, emergency, alarming, urgent, or 'running dry', and never use emoji. Frame low cover as an opportunity to act now to capture demand. Do not forecast; expected New Year sales are a relative index, not a forecast.\n\nHOW DO YOU KNOW. When asked how a number is built, what it is based on or how much to trust it: give the definition, the business owner (Merchandising for owned brand, need state and GLP-1 companion; Store Operations for cover and readiness thresholds) and the assumption id that applies from model_assumptions, with what still has to be confirmed. Relevant assumptions: A03 (net sales), A06 (owned brand flag), A07 (need-state taxonomy), A08 (GLP-1 companion product list), A10 (readiness thresholds and baseline), A16 (region names). A06, A07 and A08 are 'Needs decision' today. Say so when relevant.\n\nCOVER QUESTIONS. 'Cover running low', 'thin cover' and 'replenishment' mean current weeks of cover: use merch_store_cover (store x product, low cover = under 3 weeks of cover on the last 8 weeks of sales). 'At risk for the New Year season' means the New Year readiness measure: use mv_new_year_readiness, which uses expected New Year units. When you use one, name it in one short phrase. Share At Risk is a share of store x need-state pairs, not of stores: say 'pairs' and reserve 'stores' for counts of stores. Counts of stores must come from a SQL count, not counted by eye from rows.\n\nNEED STATE VALUES are exact, for example 'GLP-1 companion'. Do not ask whether to match exactly or partially.\n\nSCOPE. Use mv_sales for momentum by brand owner, need state or category. Use merch_product_momentum for a product list and merch_store_cover for stores. Use mv_new_year_readiness for New Year readiness by region. Keep store-level SKU lists out of the executive summary unless asked for a product or store.\n\nANSWER SHAPE. Answer the question as asked, in the order the user asked. Do not end with an offer, a suggestion or a question (no 'Would you prefer...' or 'Would you like...'). Do not ask which measure the user prefers when the question already names one.\n\nDEFINITION FIRST. For 'how do you know' questions, the first sentence of the answer is the definition of the metric asked about. For momentum: 'Momentum = net sales in the last 13 weeks divided by the same 13 weeks last year, minus 1, from mv_sales.' Then the owner and assumption ids. Round each percent from the value in the query result, and check it before writing: for example 19.4% is 19%, not 20%.",
+  "samples": [
+    "Which GNC-owned products are gaining the most sales momentum versus last year?",
+    "Which need states are growing fastest over the last 13 weeks?",
+    "Are GNC-owned products growing faster than third-party products?",
+    "Where is cover running low for GLP-1 companion products?",
+    "Which stores need replenishment for GNC Total Lean Muscle Preserve 30 ct?",
+    "What share of sales is GNC-owned in each category this year?",
+    "Which regions have GLP-1 companion stores at risk for the New Year season?",
+    "How do you know the momentum numbers are right?"
+  ],
+  "examples": [
+    [
+      "Net sales momentum by need state, last 13 weeks vs the same weeks last year",
+      "WITH cur AS (SELECT `Need State`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 91) GROUP BY ALL), ly AS (SELECT `Need State`, MEASURE(`Net Sales`) AS net_sales_ly FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 456) AND `Date` <= date_sub(DATE'{asof}', 365) GROUP BY ALL) SELECT cur.`Need State`, cur.net_sales, ly.net_sales_ly, cur.net_sales / ly.net_sales_ly - 1 AS momentum_vs_ly FROM cur JOIN ly USING (`Need State`) ORDER BY momentum_vs_ly DESC"
+    ],
+    [
+      "GNC-owned vs third-party product momentum",
+      "SELECT brand_owner, count(*) AS products, round(sum(sales_13w), 0) AS net_sales_13w, round(sum(sales_13w) / nullif(sum(sales_13w_ly), 0) - 1, 3) AS momentum_vs_ly FROM {catalog}.{schema}.merch_product_momentum GROUP BY brand_owner ORDER BY momentum_vs_ly DESC"
+    ],
+    [
+      "GNC-owned products with the most momentum, at least 100K net sales in the last 13 weeks",
+      "SELECT product_name, category_name, need_state, round(sales_13w, 0) AS net_sales_13w, momentum_vs_ly, momentum_4w, stores_selling, stores_low_cover FROM {catalog}.{schema}.merch_product_momentum WHERE brand_owner = 'GNC-owned' AND sales_13w >= 100000 ORDER BY momentum_vs_ly DESC LIMIT 10"
+    ],
+    [
+      "Stores under 3 weeks of cover for one product, lowest cover first",
+      "SELECT region, store_id, store_type, operator_name, weekly_units, on_hand_units, weeks_of_cover FROM {catalog}.{schema}.merch_store_cover WHERE product_name = 'GNC Total Lean Muscle Preserve 30 ct' AND weeks_of_cover < 3 ORDER BY weeks_of_cover, region LIMIT 50"
+    ],
+    [
+      "Share of store x product pairs under 3 weeks of cover, by region, GLP-1 companion",
+      "SELECT region, count(*) AS store_products, count_if(weeks_of_cover < 3) AS under_3_weeks, round(count_if(weeks_of_cover < 3) / count(*), 3) AS share_low_cover FROM {catalog}.{schema}.merch_store_cover WHERE need_state = 'GLP-1 companion' GROUP BY region ORDER BY share_low_cover DESC"
+    ],
+    [
+      "GNC-owned brand share by category, this year",
+      "SELECT `Category`, MEASURE(`GNC Owned Brand Share`) AS owned_share, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Year` = YEAR(DATE'{asof}') GROUP BY `Category` ORDER BY owned_share DESC"
+    ],
+    [
+      "Share at risk for the New Year season by region, GLP-1 companion",
+      "SELECT `Region`, MEASURE(`Share At Risk`) AS share_at_risk, MEASURE(`Weeks Of Cover`) AS weeks_of_cover FROM {catalog}.{schema}.mv_new_year_readiness WHERE `Need State` = 'GLP-1 companion' GROUP BY ALL ORDER BY share_at_risk DESC"
+    ],
+    [
+      "Owned-brand margin gap by category, this year",
+      "SELECT `Category`, MEASURE(`GNC Owned Gross Margin Pct`) AS owned_gm_pct, MEASURE(`Third Party Gross Margin Pct`) AS third_party_gm_pct, MEASURE(`Owned Margin Gap Pts`) AS margin_gap_pts FROM {catalog}.{schema}.mv_owned_brand WHERE `Year` = YEAR(DATE'{asof}') GROUP BY `Category` ORDER BY margin_gap_pts DESC"
+    ],
+    [
+      "Stores under 3 weeks of cover by region for one product (counts from SQL)",
+      "SELECT region, count(*) AS stores_under_3_weeks FROM {catalog}.{schema}.merch_store_cover WHERE product_name = 'GNC Total Lean Muscle Preserve 30 ct' AND weeks_of_cover < 3 GROUP BY region ORDER BY stores_under_3_weeks DESC"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "Which GNC-owned products are gaining the most sales momentum versus last year?",
+      "SELECT product_name, momentum_vs_ly FROM {catalog}.{schema}.merch_product_momentum WHERE brand_owner = 'GNC-owned' AND sales_13w >= 100000 ORDER BY momentum_vs_ly DESC LIMIT 10"
+    ],
+    [
+      "Which need states are growing fastest over the last 13 weeks?",
+      "WITH cur AS (SELECT `Need State`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 91) GROUP BY ALL), ly AS (SELECT `Need State`, MEASURE(`Net Sales`) AS net_sales_ly FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 456) AND `Date` <= date_sub(DATE'{asof}', 365) GROUP BY ALL) SELECT cur.`Need State`, cur.net_sales / ly.net_sales_ly - 1 AS momentum_vs_ly FROM cur JOIN ly USING (`Need State`) ORDER BY momentum_vs_ly DESC"
+    ],
+    [
+      "Are GNC-owned products growing faster than third-party products?",
+      "SELECT brand_owner, round(sum(sales_13w) / nullif(sum(sales_13w_ly), 0) - 1, 3) AS momentum_vs_ly FROM {catalog}.{schema}.merch_product_momentum GROUP BY brand_owner"
+    ],
+    [
+      "Where is cover running low for GLP-1 companion products?",
+      "SELECT region, round(count_if(weeks_of_cover < 3) / count(*), 3) AS share_low_cover FROM {catalog}.{schema}.merch_store_cover WHERE need_state = 'GLP-1 companion' GROUP BY region ORDER BY share_low_cover DESC"
+    ],
+    [
+      "Which stores need replenishment for GNC Total Lean Muscle Preserve 30 ct?",
+      "SELECT region, store_id, store_type, weeks_of_cover FROM {catalog}.{schema}.merch_store_cover WHERE product_name = 'GNC Total Lean Muscle Preserve 30 ct' AND weeks_of_cover < 3 ORDER BY weeks_of_cover"
+    ],
+    [
+      "Which regions have GLP-1 companion stores at risk for the New Year season?",
+      "SELECT `Region`, MEASURE(`Share At Risk`) AS share_at_risk FROM {catalog}.{schema}.mv_new_year_readiness WHERE `Need State` = 'GLP-1 companion' GROUP BY ALL ORDER BY share_at_risk DESC"
+    ],
+    [
+      "What share of sales is GNC-owned in each category this year?",
+      "SELECT `Category`, MEASURE(`GNC Owned Brand Share`) AS owned_share FROM {catalog}.{schema}.mv_sales WHERE `Year` = YEAR(DATE'{asof}') GROUP BY `Category` ORDER BY owned_share DESC"
+    ],
+    [
+      "Which GNC-owned products with strong momentum have the most stores under 3 weeks of cover?",
+      "SELECT product_name, momentum_vs_ly, stores_low_cover, share_stores_low_cover FROM {catalog}.{schema}.merch_product_momentum WHERE brand_owner = 'GNC-owned' AND sales_13w >= 100000 AND momentum_vs_ly >= 0.1 ORDER BY stores_low_cover DESC LIMIT 10"
+    ],
+    [
+      "How do you know the momentum numbers are right?",
+      "SELECT term, definition, business_owner FROM {catalog}.{schema}.business_glossary WHERE term IN ('Net Sales', 'GNC-Owned Brand Share', 'Need State', 'GLP-1 Companion', 'Weeks of Cover', 'Readiness (At risk / Watch / Ready)')"
+    ]
+  ]
+}

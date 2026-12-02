@@ -1,0 +1,2354 @@
+{
+  "datasets": [
+    {
+      "name": "asof",
+      "displayName": "asof",
+      "queryLines": [
+        "SELECT date_format(max(business_date), 'd MMM yyyy') AS data_as_of_text FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily\n"
+      ]
+    },
+    {
+      "name": "merch_kpi",
+      "displayName": "merch_kpi",
+      "queryLines": [
+        "WITH o AS (SELECT MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Brand Owner` = 'GNC-owned' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "oly AS (SELECT MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Brand Owner` = 'GNC-owned' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365)),\n",
+        "g AS (SELECT MEASURE(`GNC Owned Brand Share`) AS own FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "glp AS (SELECT MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Need State` = 'GLP-1 companion' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "glpy AS (SELECT MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Need State` = 'GLP-1 companion' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365)),\n",
+        "cov AS (SELECT count_if(weeks_of_cover < 3) / count(*) AS low FROM gnc_exec_mirror.dbx_exec_demo.merch_store_cover WHERE need_state = 'GLP-1 companion')\n",
+        "SELECT round(o.ns / oly.ns - 1, 3) AS owned_growth, round(g.own, 3) AS owned_share,\n",
+        "  round(glp.ns / glpy.ns - 1, 3) AS glp_growth, round(cov.low, 3) AS glp_low_cover_share\n",
+        "FROM o CROSS JOIN oly CROSS JOIN g CROSS JOIN glp CROSS JOIN glpy CROSS JOIN cov\n"
+      ]
+    },
+    {
+      "name": "merch_cat",
+      "displayName": "merch_cat",
+      "queryLines": [
+        "WITH c AS (SELECT `Category` AS category, MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Brand Owner` = 'GNC-owned' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91) GROUP BY ALL),\n",
+        "l AS (SELECT `Category` AS category, MEASURE(`Net Sales`) AS ns_ly FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Brand Owner` = 'GNC-owned' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365) GROUP BY ALL)\n",
+        "SELECT c.category, round(c.ns / l.ns_ly - 1, 3) AS owned_growth\n",
+        "FROM c JOIN l USING (category) ORDER BY owned_growth DESC\n"
+      ]
+    },
+    {
+      "name": "merch_products",
+      "displayName": "merch_products",
+      "queryLines": [
+        "SELECT product_name AS product, category_name AS category, round(sales_13w / 1000, 0) AS net_sales_k,\n",
+        "  round(momentum_vs_ly, 3) AS momentum, stores_selling, stores_low_cover, round(share_stores_low_cover, 3) AS share_low_cover\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.merch_product_momentum\n",
+        "WHERE brand_owner = 'GNC-owned' AND sales_13w >= 100000\n",
+        "ORDER BY momentum DESC LIMIT 12\n"
+      ]
+    },
+    {
+      "name": "merch_region",
+      "displayName": "merch_region",
+      "queryLines": [
+        "SELECT region, round(count_if(weeks_of_cover < 3) / count(*), 3) AS low_cover_share, count_if(weeks_of_cover < 3) AS low_cover_pairs\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.merch_store_cover WHERE need_state = 'GLP-1 companion' GROUP BY region ORDER BY low_cover_share DESC\n"
+      ]
+    },
+    {
+      "name": "growth_kpi",
+      "displayName": "growth_kpi",
+      "queryLines": [
+        "WITH cur AS (SELECT MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "ly AS (SELECT MEASURE(`Net Sales`) AS ns_ly FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365)),\n",
+        "web AS (SELECT MEASURE(`Net Sales`) AS web_cur FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Channel` = 'Web' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "web_ly AS (SELECT MEASURE(`Net Sales`) AS web_ly FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Channel` = 'Web' AND `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365)),\n",
+        "nw AS (SELECT MEASURE(`New Customers`) AS web_new FROM gnc_exec_mirror.dbx_exec_demo.mv_customer_growth WHERE `Channel` = 'Web' AND `Month` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91)),\n",
+        "nwly AS (SELECT MEASURE(`New Customers`) AS web_new_ly FROM gnc_exec_mirror.dbx_exec_demo.mv_customer_growth WHERE `Channel` = 'Web' AND `Month` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Month` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365)),\n",
+        "ns AS (SELECT MEASURE(`New Customer Sales`) / MEASURE(`Customer Sales`) AS new_share FROM gnc_exec_mirror.dbx_exec_demo.mv_customer_growth WHERE `Month` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91))\n",
+        "SELECT round(cur.ns / ly.ns_ly - 1, 3) AS total_growth,\n",
+        "  round((web.web_cur - web_ly.web_ly) / (cur.ns - ly.ns_ly), 3) AS web_share_of_growth,\n",
+        "  round(nw.web_new / nwly.web_new_ly, 1) AS web_new_multiple,\n",
+        "  round(ns.new_share, 3) AS new_customer_share\n",
+        "FROM cur CROSS JOIN ly CROSS JOIN web CROSS JOIN web_ly CROSS JOIN nw CROSS JOIN nwly CROSS JOIN ns\n"
+      ]
+    },
+    {
+      "name": "growth_channel",
+      "displayName": "growth_channel",
+      "queryLines": [
+        "WITH cc AS (SELECT `Channel` AS channel, MEASURE(`Net Sales`) AS ns FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91) GROUP BY ALL),\n",
+        "ll AS (SELECT `Channel` AS channel, MEASURE(`Net Sales`) AS ns_ly FROM gnc_exec_mirror.dbx_exec_demo.mv_sales WHERE `Date` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 456) AND `Date` <= date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 365) GROUP BY ALL)\n",
+        "SELECT cc.channel, round(cc.ns - ll.ns_ly, 0) AS sales_growth, round(cc.ns / ll.ns_ly - 1, 3) AS growth_pct\n",
+        "FROM cc JOIN ll USING (channel) ORDER BY sales_growth DESC\n"
+      ]
+    },
+    {
+      "name": "growth_status",
+      "displayName": "growth_status",
+      "queryLines": [
+        "SELECT `Channel` AS channel, `Customer Status` AS customer_status, MEASURE(`Customer Sales`) AS customer_sales\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.mv_customer_growth WHERE `Month` > date_sub((SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily), 91) GROUP BY ALL ORDER BY channel, customer_status\n"
+      ]
+    },
+    {
+      "name": "growth_new_month",
+      "displayName": "growth_new_month",
+      "queryLines": [
+        "SELECT `Month` AS month, `Channel` AS channel, MEASURE(`New Customers`) AS new_customers\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.mv_customer_growth WHERE `Year` IN (2025, 2026) GROUP BY ALL ORDER BY month, channel\n"
+      ]
+    },
+    {
+      "name": "audience",
+      "displayName": "audience",
+      "queryLines": [
+        "SELECT segment, count(DISTINCT customer_id) AS members, count(DISTINCT CASE WHEN holdout_flag THEN customer_id END) AS holdout,\n",
+        "  count(DISTINCT CASE WHEN consent_flag AND NOT holdout_flag THEN customer_id END) AS reachable\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.act_bloomreach_ny_audiences WHERE segment = 'New Year 2026 newcomers not back' GROUP BY segment\n"
+      ]
+    },
+    {
+      "name": "fin_kpi",
+      "displayName": "fin_kpi",
+      "queryLines": [
+        "WITH o AS (SELECT MEASURE(`Net Sales`) AS net_oct, MEASURE(`Discount Rate`) AS disc_rate, MEASURE(`Return Rate`) AS ret_rate FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` = add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -1)),\n",
+        "s AS (SELECT MEASURE(`Net Sales`) AS net_sep FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` = add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -2)),\n",
+        "w AS (SELECT MEASURE(`Discount Rate`) AS web_disc_rate FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` = add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -1) AND `Channel` = 'Web')\n",
+        "SELECT o.net_oct, round(o.net_oct / s.net_sep - 1, 3) AS net_change_pct, round(o.disc_rate, 3) AS discount_rate,\n",
+        "  round(o.ret_rate, 3) AS return_rate, round(w.web_disc_rate, 3) AS web_discount_rate\n",
+        "FROM o CROSS JOIN s CROSS JOIN w\n"
+      ]
+    },
+    {
+      "name": "fin_bridge",
+      "displayName": "fin_bridge",
+      "queryLines": [
+        "WITH raw AS (SELECT `Month` AS mo, MEASURE(`Gross Sales`) AS g, MEASURE(`Discounts`) AS d, MEASURE(`Returns`) AS r, MEASURE(`Net Sales`) AS n\n",
+        "  FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -2), add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -1)) GROUP BY ALL),\n",
+        "m AS (SELECT CASE WHEN mo = (SELECT max(mo) FROM raw) THEN 'oct' ELSE 'sep' END AS p,\n",
+        "  round(g / 1000, 0) AS g, round(d / 1000, 0) AS d, round(r / 1000, 0) AS r, round(n / 1000, 0) AS n FROM raw),\n",
+        "l AS (SELECT\n",
+        "  max(CASE WHEN p = 'sep' THEN g END) AS sep_g, max(CASE WHEN p = 'oct' THEN g END) AS oct_g,\n",
+        "  max(CASE WHEN p = 'sep' THEN -d END) AS sep_d, max(CASE WHEN p = 'oct' THEN -d END) AS oct_d,\n",
+        "  max(CASE WHEN p = 'sep' THEN -r END) AS sep_r, max(CASE WHEN p = 'oct' THEN -r END) AS oct_r,\n",
+        "  max(CASE WHEN p = 'sep' THEN n END) AS sep_n, max(CASE WHEN p = 'oct' THEN n END) AS oct_n FROM m)\n",
+        "SELECT 'Gross sales (list price)' AS line, 1 AS order_no, sep_g AS sep_k, oct_g AS oct_k, oct_g - sep_g AS change_k FROM l\n",
+        "UNION ALL SELECT 'Less discounts', 2, sep_d, oct_d, oct_d - sep_d FROM l\n",
+        "UNION ALL SELECT 'Less returns', 3, sep_r, oct_r, oct_r - sep_r FROM l\n",
+        "UNION ALL SELECT 'Net sales', 4, sep_n, oct_n, oct_n - sep_n FROM l\n",
+        "ORDER BY order_no\n"
+      ]
+    },
+    {
+      "name": "fin_channel",
+      "displayName": "fin_channel",
+      "queryLines": [
+        "WITH raw AS (SELECT `Channel` AS channel, `Month` AS mo, MEASURE(`Net Sales`) AS net\n",
+        "  FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -2), add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -1)) GROUP BY ALL)\n",
+        "SELECT channel, round((max(CASE WHEN mo = (SELECT max(mo) FROM raw) THEN net END) - max(CASE WHEN mo <> (SELECT max(mo) FROM raw) THEN net END)) / 1000, 0) AS net_change_k\n",
+        "FROM raw GROUP BY channel ORDER BY net_change_k DESC\n"
+      ]
+    },
+    {
+      "name": "fin_rates",
+      "displayName": "fin_rates",
+      "queryLines": [
+        "WITH raw AS (SELECT `Channel` AS channel, `Month` AS mo, MEASURE(`Discount Rate`) AS disc_rate, MEASURE(`Return Rate`) AS ret_rate\n",
+        "  FROM gnc_exec_mirror.dbx_exec_demo.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -2), add_months(DATE_TRUNC('MONTH', (SELECT max(business_date) FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily)), -1)) GROUP BY ALL)\n",
+        "SELECT channel,\n",
+        "  round(max(CASE WHEN mo <> (SELECT max(mo) FROM raw) THEN disc_rate END), 3) AS discount_rate_sep,\n",
+        "  round(max(CASE WHEN mo = (SELECT max(mo) FROM raw) THEN disc_rate END), 3) AS discount_rate_oct,\n",
+        "  round(max(CASE WHEN mo <> (SELECT max(mo) FROM raw) THEN ret_rate END), 3) AS return_rate_sep,\n",
+        "  round(max(CASE WHEN mo = (SELECT max(mo) FROM raw) THEN ret_rate END), 3) AS return_rate_oct\n",
+        "FROM raw GROUP BY channel ORDER BY channel\n"
+      ]
+    },
+    {
+      "name": "glossary",
+      "displayName": "glossary",
+      "queryLines": [
+        "SELECT term, definition, business_owner, CASE WHEN certified THEN 'Certified' ELSE 'Interim' END AS status, metric_view FROM gnc_exec_mirror.dbx_exec_demo.business_glossary ORDER BY term\n"
+      ]
+    },
+    {
+      "name": "assumptions",
+      "displayName": "assumptions",
+      "queryLines": [
+        "SELECT assumption_id, area, assumption, to_resolve, business_owner, status FROM gnc_exec_mirror.dbx_exec_demo.model_assumptions ORDER BY assumption_id\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "merch",
+      "displayName": "Merchandising",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "4455263b",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Merchandising: brands and inventory",
+                "<span style=\"font-size: 14px;\">Pace = net sales in the last 13 weeks vs the same 13 weeks last year. Cover = weeks of stock on hand; low cover = under 3 weeks.  Ask follow-up questions in the [Merchandising Genie space](https://<workspace-host>/genie/rooms/01f1ec517a4812ea8f835c8175e1c305).</span>"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "9d0a4192",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "asof",
+                  "fields": [
+                    {
+                      "name": "data_as_of_text",
+                      "expression": "`data_as_of_text`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Data as of",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "data_as_of_text",
+                  "displayName": "Data as of"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "2e351716",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Source: certified metric views (mv_sales, mv_customer_growth, mv_gross_to_net). Synthetic demo data generated to look like GNC data."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "362970c4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_kpi",
+                  "fields": [
+                    {
+                      "name": "owned_growth",
+                      "expression": "`owned_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GNC-owned net sales vs last year",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks vs same weeks last year"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "owned_growth",
+                  "displayName": "GNC-owned net sales vs last year",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "4833c988",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_kpi",
+                  "fields": [
+                    {
+                      "name": "owned_share",
+                      "expression": "`owned_share`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GNC-owned share of net sales",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "owned_share",
+                  "displayName": "GNC-owned share of net sales",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "9f752d2a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_kpi",
+                  "fields": [
+                    {
+                      "name": "glp_growth",
+                      "expression": "`glp_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GLP-1 companion net sales vs last year",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks vs same weeks last year"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "glp_growth",
+                  "displayName": "GLP-1 companion net sales vs last year",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "b70aba97",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_kpi",
+                  "fields": [
+                    {
+                      "name": "glp_low_cover_share",
+                      "expression": "`glp_low_cover_share`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GLP-1 companion store-products under 3 weeks cover",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Share of store x product pairs with low cover"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "glp_low_cover_share",
+                  "displayName": "GLP-1 companion store-products under 3 weeks cover",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "561ff26e",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_cat",
+                  "fields": [
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    },
+                    {
+                      "name": "owned_growth",
+                      "expression": "`owned_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GNC-owned net sales growth by category",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "owned_growth",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Growth vs last year",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "category",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Category",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "490c873b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_region",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "low_cover_share",
+                      "expression": "`low_cover_share`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "GLP-1 companion store-products under 3 weeks cover, by region",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Store x product pairs with under 3 weeks of cover"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "low_cover_share",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Share under 3 weeks cover",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "region",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "a9b5e46d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "merch_products",
+                  "fields": [
+                    {
+                      "name": "product",
+                      "expression": "`product`"
+                    },
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    },
+                    {
+                      "name": "net_sales_k",
+                      "expression": "`net_sales_k`"
+                    },
+                    {
+                      "name": "momentum",
+                      "expression": "`momentum`"
+                    },
+                    {
+                      "name": "stores_selling",
+                      "expression": "`stores_selling`"
+                    },
+                    {
+                      "name": "stores_low_cover",
+                      "expression": "`stores_low_cover`"
+                    },
+                    {
+                      "name": "share_low_cover",
+                      "expression": "`share_low_cover`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Top GNC-owned products by momentum (at least $100K net sales, last 13 weeks)",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Stores under 3 weeks cover are where replenishment is needed. Sorted by momentum."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "product",
+                    "displayName": "Product"
+                  },
+                  {
+                    "fieldName": "category",
+                    "displayName": "Category"
+                  },
+                  {
+                    "fieldName": "net_sales_k",
+                    "displayName": "Net sales, last 13 weeks ($K)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "momentum",
+                    "displayName": "Momentum vs last year",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "stores_selling",
+                    "displayName": "Stores selling",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "stores_low_cover",
+                    "displayName": "Stores under 3 weeks cover",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "share_low_cover",
+                    "displayName": "Share of stores under 3 weeks cover",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "growth",
+      "displayName": "Growth",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "d4b54a52",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Growth: channels and customers",
+                "<span style=\"font-size: 14px;\">Growth = last 13 weeks vs the same 13 weeks last year. Customer counts use identified (loyalty-linked) customers, by calendar month.  Ask follow-up questions in the [Growth Genie space](https://<workspace-host>/genie/rooms/01f1ec517b311907afed06c3435498bd).</span>"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "59e99ad0",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "asof",
+                  "fields": [
+                    {
+                      "name": "data_as_of_text",
+                      "expression": "`data_as_of_text`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Data as of",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "data_as_of_text",
+                  "displayName": "Data as of"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "77969127",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Source: certified metric views (mv_sales, mv_customer_growth, mv_gross_to_net). Synthetic demo data generated to look like GNC data."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "e08113a1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_kpi",
+                  "fields": [
+                    {
+                      "name": "total_growth",
+                      "expression": "`total_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Net sales growth vs last year",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks, all channels"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "total_growth",
+                  "displayName": "Net sales growth vs last year",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "4f1bb8f0",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_kpi",
+                  "fields": [
+                    {
+                      "name": "web_share_of_growth",
+                      "expression": "`web_share_of_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Web share of sales growth",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Share of total sales growth"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "web_share_of_growth",
+                  "displayName": "Web share of sales growth",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "f6765b15",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_kpi",
+                  "fields": [
+                    {
+                      "name": "web_new_multiple",
+                      "expression": "`web_new_multiple`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Web new customers vs last year",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "September to November, identified customers"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "web_new_multiple",
+                  "displayName": "Web new customers vs last year",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  },
+                  "formatTemplate": "{{ @formatted }}x"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "eb80fb2c",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_kpi",
+                  "fields": [
+                    {
+                      "name": "new_customer_share",
+                      "expression": "`new_customer_share`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "New customers' share of identified sales",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks, identified customers"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "new_customer_share",
+                  "displayName": "New customers' share of identified sales",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "cd6c8aeb",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_channel",
+                  "fields": [
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "sales_growth",
+                      "expression": "`sales_growth`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Net sales growth by channel, last 13 weeks vs last year",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "channel",
+                  "axis": {
+                    "hideTitle": false
+                  },
+                  "displayName": "Channel",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sales_growth",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Growth",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "e7324de7",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_status",
+                  "fields": [
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "customer_sales",
+                      "expression": "`customer_sales`"
+                    },
+                    {
+                      "name": "customer_status",
+                      "expression": "`customer_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Identified customer sales by customer status and channel",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Last 13 weeks. New = first purchase ever; Returning = bought in the prior 12 months; Reactivated = back after 12+ months."
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "colors": [
+                  "#E31837",
+                  "#1A1A1A",
+                  "#8C8C8C",
+                  "#7A0E1E"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "channel",
+                  "axis": {
+                    "hideTitle": false
+                  },
+                  "displayName": "Channel",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "customer_sales",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Net sales",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                },
+                "color": {
+                  "fieldName": "customer_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Customer status"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "19765b63",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "growth_new_month",
+                  "fields": [
+                    {
+                      "name": "month",
+                      "expression": "`month`"
+                    },
+                    {
+                      "name": "new_customers",
+                      "expression": "`new_customers`"
+                    },
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "New identified customers by month, 2025 and 2026",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Each customer is counted as new once, in the month of first purchase"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "mark": {
+                "colors": [
+                  "#E31837",
+                  "#1A1A1A",
+                  "#8C8C8C"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "month",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Month",
+                  "axis": {
+                    "hideGrid": true
+                  }
+                },
+                "y": {
+                  "fieldName": "new_customers",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "New customers"
+                },
+                "color": {
+                  "fieldName": "channel",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Channel"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 8,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "c0557da7",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "audience",
+                  "fields": [
+                    {
+                      "name": "members",
+                      "expression": "`members`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "New Year 2026 newcomers not back",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Audience members (any channel); 10% holdout"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "members",
+                  "displayName": "New Year 2026 newcomers not back",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 13,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "053d42cc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "audience",
+                  "fields": [
+                    {
+                      "name": "reachable",
+                      "expression": "`reachable`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Reachable newcomers (consented, not in holdout)",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Consent is synthetic in the demo"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "reachable",
+                  "displayName": "Reachable newcomers (consented, not in holdout)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 16,
+            "width": 4,
+            "height": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "finance",
+      "displayName": "Finance",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "0fdb009f",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Finance: net sales bridge",
+                "<span style=\"font-size: 14px;\">Bridge = gross sales at list price, less discounts, less returns, equals net sales. Last complete month vs the month before.  Ask follow-up questions in the [Finance Genie space](https://<workspace-host>/genie/rooms/01f1ec517c041022abfe7a8bc8f61753).</span>"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c4d0e309",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "asof",
+                  "fields": [
+                    {
+                      "name": "data_as_of_text",
+                      "expression": "`data_as_of_text`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Data as of",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "data_as_of_text",
+                  "displayName": "Data as of"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "ac761de7",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Source: certified metric views (mv_sales, mv_customer_growth, mv_gross_to_net). Synthetic demo data generated to look like GNC data."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 9,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "13e47944",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_kpi",
+                  "fields": [
+                    {
+                      "name": "net_oct",
+                      "expression": "`net_oct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Net sales, last complete month",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "October 2026"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "net_oct",
+                  "displayName": "Net sales, last complete month",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "e8ef9481",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_kpi",
+                  "fields": [
+                    {
+                      "name": "net_change_pct",
+                      "expression": "`net_change_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Net sales change vs prior month",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "October vs September 2026"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "net_change_pct",
+                  "displayName": "Net sales change vs prior month",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "68f53573",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_kpi",
+                  "fields": [
+                    {
+                      "name": "discount_rate",
+                      "expression": "`discount_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Discount rate, last complete month",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Discounts / gross sales at list price"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "discount_rate",
+                  "displayName": "Discount rate, last complete month",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "76ca8d96",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_kpi",
+                  "fields": [
+                    {
+                      "name": "web_discount_rate",
+                      "expression": "`web_discount_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Web discount rate, last complete month",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Web channel only"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "web_discount_rate",
+                  "displayName": "Web discount rate, last complete month",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 4,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c7386e5d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_bridge",
+                  "fields": [
+                    {
+                      "name": "line",
+                      "expression": "`line`"
+                    },
+                    {
+                      "name": "sep_k",
+                      "expression": "`sep_k`"
+                    },
+                    {
+                      "name": "oct_k",
+                      "expression": "`oct_k`"
+                    },
+                    {
+                      "name": "change_k",
+                      "expression": "`change_k`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Gross-to-net bridge, September and October 2026",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Levels are rounded to the nearest $K. Changes are differences between the rounded levels, so each column adds up. Discounts and returns are shown as negatives."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "line",
+                    "displayName": "Bridge line"
+                  },
+                  {
+                    "fieldName": "sep_k",
+                    "displayName": "Sep 2026 ($K)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "oct_k",
+                    "displayName": "Oct 2026 ($K)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "change_k",
+                    "displayName": "Change ($K)",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "9509df74",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_channel",
+                  "fields": [
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "net_change_k",
+                      "expression": "`net_change_k`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Net sales change by channel, September to October ($K)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "channel",
+                  "axis": {
+                    "hideTitle": false
+                  },
+                  "displayName": "Channel",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "net_change_k",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Change ($K)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 7,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "042de0d2",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fin_rates",
+                  "fields": [
+                    {
+                      "name": "channel",
+                      "expression": "`channel`"
+                    },
+                    {
+                      "name": "discount_rate_sep",
+                      "expression": "`discount_rate_sep`"
+                    },
+                    {
+                      "name": "discount_rate_oct",
+                      "expression": "`discount_rate_oct`"
+                    },
+                    {
+                      "name": "return_rate_sep",
+                      "expression": "`return_rate_sep`"
+                    },
+                    {
+                      "name": "return_rate_oct",
+                      "expression": "`return_rate_oct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Discount rate and return rate by channel",
+                  "fields": []
+                },
+                "showDescription": true,
+                "description": "Discount rate = discounts / gross sales at list price. Return rate = returns / sales after discounts."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "channel",
+                    "displayName": "Channel"
+                  },
+                  {
+                    "fieldName": "discount_rate_sep",
+                    "displayName": "Discount rate Sep",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "discount_rate_oct",
+                    "displayName": "Discount rate Oct",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "return_rate_sep",
+                    "displayName": "Return rate Sep",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "return_rate_oct",
+                    "displayName": "Return rate Oct",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "defs",
+      "displayName": "Definitions",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "cc37d711",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Definitions and assumptions",
+                "Definitions come from the governed business glossary and metric views. Assumptions list what the demo assumes and what the production build still has to confirm."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "f8ea3604",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glossary",
+                  "fields": [
+                    {
+                      "name": "term",
+                      "expression": "`term`"
+                    },
+                    {
+                      "name": "definition",
+                      "expression": "`definition`"
+                    },
+                    {
+                      "name": "business_owner",
+                      "expression": "`business_owner`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "metric_view",
+                      "expression": "`metric_view`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Business glossary",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "term",
+                    "displayName": "Term"
+                  },
+                  {
+                    "fieldName": "definition",
+                    "displayName": "Definition"
+                  },
+                  {
+                    "fieldName": "business_owner",
+                    "displayName": "Owner"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "metric_view",
+                    "displayName": "Where it lives"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "0bdd8948",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "assumptions",
+                  "fields": [
+                    {
+                      "name": "assumption_id",
+                      "expression": "`assumption_id`"
+                    },
+                    {
+                      "name": "area",
+                      "expression": "`area`"
+                    },
+                    {
+                      "name": "assumption",
+                      "expression": "`assumption`"
+                    },
+                    {
+                      "name": "to_resolve",
+                      "expression": "`to_resolve`"
+                    },
+                    {
+                      "name": "business_owner",
+                      "expression": "`business_owner`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Model assumptions register",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "assumption_id",
+                    "displayName": "ID"
+                  },
+                  {
+                    "fieldName": "area",
+                    "displayName": "Area"
+                  },
+                  {
+                    "fieldName": "assumption",
+                    "displayName": "Assumption"
+                  },
+                  {
+                    "fieldName": "to_resolve",
+                    "displayName": "To resolve before production"
+                  },
+                  {
+                    "fieldName": "business_owner",
+                    "displayName": "Owner"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 9
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F5F5F5",
+        "dark": "#0F0F0F"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#1A1A1A"
+      },
+      "widgetBorderColor": {
+        "light": "#E6E6E6",
+        "dark": "#2B2B2B"
+      },
+      "selectionColor": {
+        "light": "#E31837",
+        "dark": "#FF4D63"
+      },
+      "visualizationColors": [
+        "#E31837",
+        "#1A1A1A",
+        "#8C8C8C",
+        "#B3122B",
+        "#F28C9B",
+        "#4D4D4D",
+        "#C9C9C9",
+        "#7A0E1E"
+      ],
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "widgetPadding": 16,
+      "widgetMargin": 8,
+      "widgetCornerRadius": 8,
+      "widgetShadow": 15,
+      "continuousGradient": {
+        "lightMode": {
+          "customDiverging": {
+            "start": "#8C8C8C",
+            "mid": "#F7F7F7",
+            "end": "#E31837"
+          }
+        },
+        "darkMode": {
+          "customDiverging": {
+            "start": "#6B6B6B",
+            "mid": "#2B2B2B",
+            "end": "#FF4D63"
+          }
+        }
+      },
+      "fontSettings": {
+        "base": {
+          "fontFamily": "Montserrat"
+        },
+        "widgetTitle": {
+          "fontColor": {
+            "light": "#1A1A1A",
+            "dark": "#FFFFFF"
+          },
+          "fontSize": 15,
+          "fontWeight": 700
+        },
+        "widgetDescription": {
+          "fontColor": {
+            "light": "#6B6B6B",
+            "dark": "#A6A6A6"
+          }
+        }
+      },
+      "gridLineColor": {
+        "light": "#EDEDED",
+        "dark": "#2B2B2B"
+      }
+    },
+    "applyModeEnabled": false
+  }
+}

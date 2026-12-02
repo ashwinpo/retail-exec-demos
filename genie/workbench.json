@@ -1,0 +1,68 @@
+{
+  "title": "Assortment & Science Workbench",
+  "description": "Ask about owned share, margin, need states, equivalent pairs, stock expiry and review decisions. Synthetic data. Governed tables only.",
+  "tables": [
+    "need_state_label",
+    "need_state_tags",
+    "equivalent_pairs",
+    "pair_candidate",
+    "v_pair_status",
+    "v_category_kpi",
+    "v_category_uncovered",
+    "v_need_kpi",
+    "v_category_form_margin",
+    "v_category_channel_growth",
+    "v_tp_winner",
+    "v_dq_effect",
+    "v_trend_month",
+    "v_dim_top_product",
+    "v_lot_action",
+    "v_lot_risk",
+    "glp1_rule_match",
+    "v_rule_current",
+    "data_quality_flags",
+    "v_activity",
+    "v_active_product",
+    "wb_kpi",
+    "wb_category",
+    "wb_swaps",
+    "wb_opportunity_products",
+    "wb_opportunities",
+    "wb_opportunity_candidates",
+    "wb_lots",
+    "wb_cancel_mix"
+  ],
+  "instructions": "You answer questions for a merchandising and supply executive about the Assortment & Science Workbench. All data is synthetic. Use only the tables listed. Net sales are in currency units; margin_index is owned margin rate divided by third-party margin rate times 100 (third-party equals 100). owned means is_owned = TRUE, which is the GNC private-label flag. Products with a GNC brand and no flag count as third-party: say so when it matters. need_state_tags holds up to two AI tags per product (ai_classify v2.1); band High is 0.90 or above, Medium 0.70 to 0.90, Low below 0.70. Low tags are held and excluded from need growth. equivalent_pairs holds third-party products and candidate owned products. fit is Same use & format, Close alternative or No good match, set by score thresholds on the AI judge score (0 to 2). Say these are judgements, not facts. v_lot_action holds DC-level lots expiring within 90 days: remaining is projected unsold units, risk is that share of units on hand, days is days to expiry, pace is weekly units at the DC. Store-level expiry is not available. Suggested actions are proposals only; nothing changes in ERP or WMS. Keep answers short. Show the measure name and the period in the answer.",
+  "samples": [
+    "Which creatine products are growing and do they have a GNC alternative?",
+    "Which hydration products carry low-confidence tags?",
+    "Which lots expire within 30 days with no transfer option?",
+    "Show owned share by need state",
+    "Which third-party products have no good owned alternative?",
+    "What changed in our review decisions this week?"
+  ],
+  "examples": [
+    [
+      "Which lots expire within 30 days and have a transfer option?",
+      "SELECT lot_id, product, dc, days, remaining, risk, transfer_to FROM {catalog}.{schema}.v_lot_action WHERE bucket = 30 AND suggested_action = 'Transfer' ORDER BY risk DESC"
+    ],
+    [
+      "Owned share and growth by need state",
+      "SELECT label, tagged, round(owned_share_pct,1) AS owned_share_pct, round(momentum_pct,1) AS growth_pct FROM {catalog}.{schema}.v_need_kpi ORDER BY growth_pct DESC"
+    ],
+    [
+      "Third-party products with no good owned alternative, by category",
+      "SELECT p.category_name, count(*) AS gaps FROM {catalog}.{schema}.equivalent_pairs e JOIN {catalog}.{schema}.v_active_product p ON p.product_id = e.tp_product_id WHERE e.fit = 'No good match' GROUP BY p.category_name ORDER BY gaps DESC"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "Which categories have the highest margin index for owned products?",
+      "SELECT category_name, round(margin_index,1) AS margin_index FROM {catalog}.{schema}.v_category_kpi ORDER BY margin_index DESC LIMIT 10"
+    ],
+    [
+      "How many lots expire within 30 days?",
+      "SELECT count(*) AS lots FROM {catalog}.{schema}.v_lot_action WHERE bucket = 30"
+    ]
+  ]
+}

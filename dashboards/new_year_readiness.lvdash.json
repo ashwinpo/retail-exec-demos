@@ -1,0 +1,1620 @@
+{
+  "datasets": [
+    {
+      "name": "glance",
+      "displayName": "glance",
+      "queryLines": [
+        "SELECT round(pace_vs_ly, 3) AS pace_vs_ly, round(owned_share_4w, 3) AS owned_share_4w,\n",
+        "  round(at_risk_share, 3) AS at_risk_share, alert_count\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.ny_weekly_signal WHERE scope = 'Exec' AND is_latest\n"
+      ]
+    },
+    {
+      "name": "glp1_lift",
+      "displayName": "glp1_lift",
+      "queryLines": [
+        "SELECT round(unit_lift, 2) AS glp1_unit_lift FROM gnc_exec_mirror.dbx_exec_demo.ny_need_state_lift WHERE need_state = 'GLP-1 companion'\n"
+      ]
+    },
+    {
+      "name": "alerts",
+      "displayName": "alerts",
+      "queryLines": [
+        "SELECT scope, need_state, region, round(pace_vs_ly, 3) AS pace_vs_ly, round(at_risk_share, 3) AS at_risk_share,\n",
+        "  round(owned_share_change_pts, 2) AS owned_share_change_pts, alert_reason\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.ny_weekly_signal WHERE is_latest AND (alert_pace_thin_cover OR alert_owned_share_slip OR alert_region_readiness)\n",
+        "ORDER BY alert_reason\n"
+      ]
+    },
+    {
+      "name": "need_pace",
+      "displayName": "need_pace",
+      "queryLines": [
+        "SELECT need_state, round(pace_vs_ly, 3) AS pace_vs_ly, round(owned_share_change_pts, 2) AS owned_share_change_pts, top_need_state_rank\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.ny_weekly_signal WHERE is_latest AND scope = 'Need state' ORDER BY pace_vs_ly DESC\n"
+      ]
+    },
+    {
+      "name": "need_lift",
+      "displayName": "need_lift",
+      "queryLines": [
+        "SELECT need_state, round(unit_lift, 2) AS unit_lift, round(sales_lift, 2) AS sales_lift, seasons_measured FROM gnc_exec_mirror.dbx_exec_demo.ny_need_state_lift ORDER BY unit_lift DESC\n"
+      ]
+    },
+    {
+      "name": "need_region_pace",
+      "displayName": "need_region_pace",
+      "queryLines": [
+        "SELECT need_state, region, round(pace_vs_ly, 3) AS pace_vs_ly, round(at_risk_share, 3) AS at_risk_share\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.ny_weekly_signal WHERE is_latest AND scope = 'Need state x region' ORDER BY need_state, region\n"
+      ]
+    },
+    {
+      "name": "owned_cat",
+      "displayName": "owned_cat",
+      "queryLines": [
+        "SELECT\n",
+        "  `Category` AS category,\n",
+        "  CAST(MEASURE(`GNC Owned Brand Share`) AS DOUBLE) AS owned_share,\n",
+        "  CAST(MEASURE(`Owned Margin Gap Pts`) AS DOUBLE) AS margin_gap_pts,\n",
+        "  CAST(MEASURE(`Margin Gained Per 3 Pts Owned Share`) AS DOUBLE) AS margin_per_3pts\n",
+        "FROM\n",
+        "  gnc_exec_mirror.dbx_exec_demo.mv_owned_brand\n",
+        "WHERE\n",
+        "  `Year` = 2026\n",
+        "GROUP BY\n",
+        "  ALL\n",
+        "ORDER BY\n",
+        "  owned_share DESC"
+      ]
+    },
+    {
+      "name": "ready_region",
+      "displayName": "ready_region",
+      "queryLines": [
+        "SELECT `Region` AS region, MEASURE(`Share At Risk`) AS share_at_risk, MEASURE(`Avg Weeks Of Cover`) AS avg_weeks_cover, MEASURE(`Stores`) AS stores\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.mv_new_year_readiness GROUP BY ALL ORDER BY region\n"
+      ]
+    },
+    {
+      "name": "ready_type",
+      "displayName": "ready_type",
+      "queryLines": [
+        "SELECT `Store Type` AS store_type, MEASURE(`Share At Risk`) AS share_at_risk, MEASURE(`Stores`) AS stores\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.mv_new_year_readiness GROUP BY ALL ORDER BY store_type\n"
+      ]
+    },
+    {
+      "name": "ready_operator",
+      "displayName": "ready_operator",
+      "queryLines": [
+        "SELECT `Operator` AS operator, MEASURE(`Share At Risk`) AS share_at_risk, MEASURE(`Stores`) AS stores\n",
+        "FROM gnc_exec_mirror.dbx_exec_demo.mv_new_year_readiness GROUP BY ALL ORDER BY share_at_risk DESC LIMIT 10\n"
+      ]
+    },
+    {
+      "name": "missed",
+      "displayName": "missed",
+      "queryLines": [
+        "SELECT count(*) AS missed_sku_rows, count(DISTINCT store_id) AS stores_with_missed_sku FROM gnc_exec_mirror.dbx_exec_demo.fact_missed_sales\n"
+      ]
+    },
+    {
+      "name": "glossary",
+      "displayName": "glossary",
+      "queryLines": [
+        "SELECT term, definition, business_owner, certified, metric_view, measure_or_dimension, example_question FROM gnc_exec_mirror.dbx_exec_demo.business_glossary ORDER BY term\n"
+      ]
+    },
+    {
+      "name": "asof",
+      "displayName": "asof",
+      "queryLines": [
+        "SELECT max(business_date) AS data_as_of FROM gnc_exec_mirror.dbx_exec_demo.fact_sales_daily\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "2a89ef6a",
+      "displayName": "Season at a glance",
+      "layout": [
+        {
+          "widget": {
+            "name": "c242937f",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## WIN THE NEW YEAR <br><span style=\"font-size: 14px;\">GNC Season ReadinessPace = net sales vs same 4 weeks last year                    |.             At-risk = store \u00d7 need-state pairs under 3 weeks of cover </span>"
+                  ],
+                  "fields": []
+                }
+              }
+            },
+            "specExtensions": {
+              "widgetBackgroundColor": {
+                "light": "#E31837",
+                "dark": "#B3122B"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "682d590d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glp1_lift",
+                  "fields": [
+                    {
+                      "name": "glp1_unit_lift",
+                      "expression": "`glp1_unit_lift`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "GLP-1 companion New Year lift (x baseline)",
+                  "fields": []
+                },
+                "description": "Season units vs baseline weeks"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "glp1_unit_lift",
+                  "formatTemplate": "{{ @formatted }}\u00d7",
+                  "style": {
+                    "color": "#E31837"
+                  },
+                  "displayName": "GLP-1 companion New Year lift (x baseline)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "6fb107f8",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glance",
+                  "fields": [
+                    {
+                      "name": "at_risk_share",
+                      "expression": "`at_risk_share`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Share of store x need-state pairs at risk",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Under 3 weeks of cover",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "at_risk_share",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "Share of store x need-state pairs at risk"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "619bb054",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glance",
+                  "fields": [
+                    {
+                      "name": "owned_share_4w",
+                      "expression": "`owned_share_4w`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "GNC-owned share, last 4 weeks",
+                  "fields": []
+                },
+                "description": "Private-label share of net sales"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "owned_share_4w",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "GNC-owned share, last 4 weeks"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "b9cb9317",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glance",
+                  "fields": [
+                    {
+                      "name": "pace_vs_ly",
+                      "expression": "`pace_vs_ly`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Net sales pace vs last year, last 4 weeks",
+                  "fields": []
+                },
+                "description": "Growth vs same 4 weeks LY"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "pace_vs_ly",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "Net sales pace vs last year, last 4 weeks"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "0337574b",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glance",
+                  "fields": [
+                    {
+                      "name": "alert_count",
+                      "expression": "`alert_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "alert_count",
+                  "displayName": "Alerts this week"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Alerts this week"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "e8c5bc3f",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "alerts",
+                  "fields": [
+                    {
+                      "name": "alert_reason",
+                      "expression": "`alert_reason`"
+                    },
+                    {
+                      "name": "scope",
+                      "expression": "`scope`"
+                    },
+                    {
+                      "name": "need_state",
+                      "expression": "`need_state`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "pace_vs_ly",
+                      "expression": "`pace_vs_ly`"
+                    },
+                    {
+                      "name": "at_risk_share",
+                      "expression": "`at_risk_share`"
+                    },
+                    {
+                      "name": "owned_share_change_pts",
+                      "expression": "`owned_share_change_pts`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Active alerts this week"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "alert_reason",
+                    "displayName": "Alert"
+                  },
+                  {
+                    "fieldName": "scope",
+                    "displayName": "Scope"
+                  },
+                  {
+                    "fieldName": "need_state",
+                    "displayName": "Need state"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region"
+                  },
+                  {
+                    "fieldName": "pace_vs_ly",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 3
+                      }
+                    },
+                    "displayName": "Pace vs LY"
+                  },
+                  {
+                    "fieldName": "at_risk_share",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    },
+                    "displayName": "Share at risk"
+                  },
+                  {
+                    "fieldName": "owned_share_change_pts",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    },
+                    "displayName": "Owned share change (pts)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "20f89c0e",
+      "displayName": "Need states",
+      "layout": [
+        {
+          "widget": {
+            "name": "91004732",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "need_pace",
+                  "fields": [
+                    {
+                      "name": "pace_vs_ly",
+                      "expression": "`pace_vs_ly`"
+                    },
+                    {
+                      "name": "need_state",
+                      "expression": "`need_state`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Net sales pace vs LY by need state (4 weeks)"
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pace_vs_ly",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Pace vs LY",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "need_state",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Need state",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "1b79c8d9",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "need_lift",
+                  "fields": [
+                    {
+                      "name": "unit_lift",
+                      "expression": "`unit_lift`"
+                    },
+                    {
+                      "name": "need_state",
+                      "expression": "`need_state`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "New Year unit lift by need state (\u00d7 baseline)"
+              },
+              "version": 3,
+              "annotations": [
+                {
+                  "type": "vertical-line",
+                  "encodings": {
+                    "type": "constant",
+                    "x": {
+                      "dataValue": "1",
+                      "dataType": "DOUBLE"
+                    },
+                    "color": {
+                      "value": "#E31837"
+                    }
+                  }
+                }
+              ],
+              "mark": {
+                "colors": [
+                  "#1A1A1A"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "unit_lift",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Lift (\u00d7)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "need_state",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Need state",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "1ec53c6f",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "need_region_pace",
+                  "fields": [
+                    {
+                      "name": "pace_vs_ly",
+                      "expression": "`pace_vs_ly`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "need_state",
+                      "expression": "`need_state`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Pace heatmap: need state \u00d7 region",
+                "description": "Net sales vs same 4 weeks LY. Red = running hot, grey = lagging."
+              },
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "need_state",
+                  "displayName": "Need state",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "pace_vs_ly",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "displayName": "Pace vs LY",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-diverging",
+                      "colors": {
+                        "start": "#8C8C8C",
+                        "mid": "#F7F7F7",
+                        "end": "#E31837"
+                      }
+                    },
+                    "domain": {
+                      "type": "custom",
+                      "min": -0.1,
+                      "mid": 0,
+                      "max": 0.8
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 9
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "2f954271",
+      "displayName": "Owned brands and margin",
+      "layout": [
+        {
+          "widget": {
+            "name": "23a348b4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "owned_cat",
+                  "fields": [
+                    {
+                      "name": "owned_share",
+                      "expression": "`owned_share`"
+                    },
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "GNC-owned share by category, 2026 YTD"
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "owned_share",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Owned share",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "category",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Category",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "ebdf717f",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "owned_cat",
+                  "fields": [
+                    {
+                      "name": "margin_gap_pts",
+                      "expression": "`margin_gap_pts`"
+                    },
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Owned margin advantage vs third-party (pts)",
+                "description": "Consistent ~11.4 pt premium across every category"
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#1A1A1A"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "margin_gap_pts",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  },
+                  "axis": {
+                    "hideGrid": true
+                  },
+                  "displayName": "Gap (pts)",
+                  "scale": {
+                    "type": "quantitative",
+                    "domain": {
+                      "type": "custom",
+                      "min": 11.2,
+                      "max": 11.6
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "category",
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Category",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "55321ae3",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "owned_cat",
+                  "fields": [
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    },
+                    {
+                      "name": "margin_per_3pts",
+                      "expression": "`margin_per_3pts`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Margin opportunity from +3 pts owned share, by category",
+                  "fields": []
+                },
+                "description": "Gross margin $ if 3 pts of sales shift from third-party to GNC-owned. Directional."
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "category",
+                  "displayName": "Category",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "margin_per_3pts",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "Margin gained",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "d7d095db",
+      "displayName": "Stores and readiness",
+      "layout": [
+        {
+          "widget": {
+            "name": "a5e29c0e",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ready_region",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "share_at_risk",
+                      "expression": "`share_at_risk`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Share of store x need-state pairs at risk, by region",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#E31837"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "share_at_risk",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "displayName": "Share at risk",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "73163cad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ready_type",
+                  "fields": [
+                    {
+                      "name": "store_type",
+                      "expression": "`store_type`"
+                    },
+                    {
+                      "name": "share_at_risk",
+                      "expression": "`share_at_risk`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Share at risk by store type",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#1A1A1A"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "store_type",
+                  "displayName": "Store type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "share_at_risk",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  },
+                  "displayName": "Share at risk",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "869cc5ac",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "missed",
+                  "fields": [
+                    {
+                      "name": "missed_sku_rows",
+                      "expression": "`missed_sku_rows`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "missed_sku_rows",
+                  "displayName": "Store x SKU missed-sales rows (no sales 21 days, zero on hand)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Store x SKU missed-sales rows (no sales 21 days, zero on hand)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "b9fd90a8",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "missed",
+                  "fields": [
+                    {
+                      "name": "stores_with_missed_sku",
+                      "expression": "`stores_with_missed_sku`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "stores_with_missed_sku",
+                  "displayName": "Stores with at least one missed-sales SKU"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stores with at least one missed-sales SKU"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 6,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "f692431a",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ready_operator",
+                  "fields": [
+                    {
+                      "name": "operator",
+                      "expression": "`operator`"
+                    },
+                    {
+                      "name": "share_at_risk",
+                      "expression": "`share_at_risk`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Top 10 operators by share at risk",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#8C8C8C"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "operator",
+                  "displayName": "Operator",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "share_at_risk",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "displayName": "Share at risk",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    },
+    {
+      "name": "5f8cc72c",
+      "displayName": "Definitions",
+      "layout": [
+        {
+          "widget": {
+            "name": "2ef052a6",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "asof",
+                  "fields": [
+                    {
+                      "name": "data_as_of",
+                      "expression": "`data_as_of`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "data_as_of",
+                  "displayName": "Data as of"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Data as of"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "8ce633f1",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Definitions come from the governed business glossary and metric views. Terms marked certified = false are interim."
+              ]
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bdda1be1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "glossary",
+                  "fields": [
+                    {
+                      "name": "term",
+                      "expression": "`term`"
+                    },
+                    {
+                      "name": "definition",
+                      "expression": "`definition`"
+                    },
+                    {
+                      "name": "business_owner",
+                      "expression": "`business_owner`"
+                    },
+                    {
+                      "name": "certified",
+                      "expression": "`certified`"
+                    },
+                    {
+                      "name": "metric_view",
+                      "expression": "`metric_view`"
+                    },
+                    {
+                      "name": "measure_or_dimension",
+                      "expression": "`measure_or_dimension`"
+                    },
+                    {
+                      "name": "example_question",
+                      "expression": "`example_question`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Business glossary"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "term",
+                    "useForSearch": true,
+                    "displayName": "Term"
+                  },
+                  {
+                    "fieldName": "definition",
+                    "displayName": "Definition"
+                  },
+                  {
+                    "fieldName": "business_owner",
+                    "displayName": "Owner"
+                  },
+                  {
+                    "fieldName": "certified",
+                    "displayName": "Certified"
+                  },
+                  {
+                    "fieldName": "metric_view",
+                    "displayName": "Metric view"
+                  },
+                  {
+                    "fieldName": "measure_or_dimension",
+                    "displayName": "Type"
+                  },
+                  {
+                    "fieldName": "example_question",
+                    "displayName": "Example question"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 12
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F5F5F5",
+        "dark": "#0F0F0F"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#1A1A1A"
+      },
+      "widgetBorderColor": {
+        "light": "#E6E6E6",
+        "dark": "#2B2B2B"
+      },
+      "selectionColor": {
+        "light": "#E31837",
+        "dark": "#FF4D63"
+      },
+      "visualizationColors": [
+        "#E31837",
+        "#1A1A1A",
+        "#8C8C8C",
+        "#B3122B",
+        "#F28C9B",
+        "#4D4D4D",
+        "#C9C9C9",
+        "#7A0E1E"
+      ],
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "widgetPadding": 16,
+      "widgetMargin": 8,
+      "widgetCornerRadius": 8,
+      "widgetShadow": 15,
+      "continuousGradient": {
+        "lightMode": {
+          "customDiverging": {
+            "start": "#8C8C8C",
+            "mid": "#F7F7F7",
+            "end": "#E31837"
+          }
+        },
+        "darkMode": {
+          "customDiverging": {
+            "start": "#6B6B6B",
+            "mid": "#2B2B2B",
+            "end": "#FF4D63"
+          }
+        }
+      },
+      "fontSettings": {
+        "base": {
+          "fontFamily": "Montserrat"
+        },
+        "widgetTitle": {
+          "fontColor": {
+            "light": "#1A1A1A",
+            "dark": "#FFFFFF"
+          },
+          "fontSize": 15,
+          "fontWeight": 700
+        },
+        "widgetDescription": {
+          "fontColor": {
+            "light": "#6B6B6B",
+            "dark": "#A6A6A6"
+          }
+        }
+      },
+      "gridLineColor": {
+        "light": "#EDEDED",
+        "dark": "#2B2B2B"
+      }
+    },
+    "applyModeEnabled": false
+  }
+}

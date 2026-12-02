@@ -1,0 +1,57 @@
+{
+  "title": "New Year Readiness",
+  "description": "Exec and growth view of New Year season lift, need-state pacing, store readiness and weekly alerts. Synthetic demo data.",
+  "tables": [
+    "mv_new_year_readiness",
+    "mv_sales",
+    "ny_weekly_signal",
+    "business_glossary",
+    "model_assumptions"
+  ],
+  "instructions": "You answer executive questions about the New Year season for GNC: which need states are pacing, where stores are thin on cover, and what changed this week. Use mv_new_year_readiness for readiness, cover and expected season sales (its Share At Risk measure counts store x need-state pairs). Use ny_weekly_signal for weekly pace, owned-share movement and alerts; filter is_latest = true for this week's alerts and scope for the level (Exec, Region, Need state, Need state x region). Use mv_sales for pace and net sales by need state or region. Each alert in ny_weekly_signal has alert_reason text: quote it. Alert rules: pace above +10% with more than 20% of pairs at risk; top-3 need state GNC-owned share down more than 1 pt; region readiness below 80%. Use the certified metric views first (mv_* objects); use plain tables only when no metric view covers the question. When a question uses a glossary term (Net Sales, Gross Margin %, GNC-Owned Brand Share, Need State, GLP-1 Companion, New Year Season, New Year Lift, Readiness, Weeks of Cover, Identified Share, Operator, Comparable Store, Missed Sales), use the definition in business_glossary and state the definition used in one line of the answer. Use directional language on exec answers: indexes, shares, lifts, pace vs last year and counts of stores. Do not quote precise dollar totals: round dollar figures to about two significant figures and say 'about'. For store or operator questions where company vs franchise changes the answer, and the question does not say which, ask one clarifying question before answering. Do not ask about store type for brand, category or need-state questions. Relative periods: 'last 4 weeks' means the 28 days to the data as-of date (the latest sale date). Compare with the same period last year unless asked otherwise. Pacing = net sales vs the same period last year. Do not forecast; expected New Year sales are a relative index. The data is synthetic demo data generated to look like GNC dev data. Tone: calm, constructive and forward-looking. Frame issues as opportunities to act (for example 'act now to capture the demand'). Never use words like crisis, emergency, alarming, urgent or 'running dry', and never use emoji. Lead with what is going well, then the two or three things to act on. Keep missed-sales and store-level SKU detail out of executive summaries; mention it only if asked. When asked how a number is calculated, what it is based on, or how much to trust it, answer from business_glossary and model_assumptions: give the definition, the owner, and any assumption that applies (cite its id, e.g. A03) with what still has to be confirmed.",
+  "samples": [
+    "Which need states are pacing ahead of last year over the last 4 weeks?",
+    "What are this week's New Year alerts and why did they fire?",
+    "Which regions have GLP-1 companion stores with thin cover?",
+    "What share of stores are at risk for the New Year season, by need state?",
+    "How strong is the New Year lift for each need state, and which seasons does it come from?",
+    "Is GNC-owned share moving in any top need state?",
+    "What is the Exec pace and at-risk share for the latest week?"
+  ],
+  "examples": [
+    [
+      "Which need states are pacing ahead of last year over the last 4 weeks?",
+      "SELECT `Need State`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Date` >= DATE_SUB(DATE'{asof}', 27) GROUP BY ALL ORDER BY net_sales DESC"
+    ],
+    [
+      "Share of stores at risk by need state",
+      "SELECT `Need State`, MEASURE(`Share At Risk`) AS share_at_risk, MEASURE(`Weeks Of Cover`) AS weeks_of_cover FROM {catalog}.{schema}.mv_new_year_readiness GROUP BY ALL ORDER BY share_at_risk DESC"
+    ],
+    [
+      "This week's alerts",
+      "SELECT scope, need_state, region, pace_vs_ly, at_risk_share, owned_share_change_pts, alert_reason FROM {catalog}.{schema}.ny_weekly_signal WHERE is_latest AND (alert_pace_thin_cover OR alert_owned_share_slip OR alert_region_readiness)"
+    ],
+    [
+      "Pace by need state, latest week, national",
+      "SELECT need_state, pace_vs_ly, owned_share_change_pts, top_need_state_rank FROM {catalog}.{schema}.ny_weekly_signal WHERE is_latest AND scope = 'Need state' ORDER BY top_need_state_rank"
+    ],
+    [
+      "Readiness by region for GLP-1 companions",
+      "SELECT `Region`, MEASURE(`Share At Risk`) AS share_at_risk FROM {catalog}.{schema}.mv_new_year_readiness WHERE `Need State` = 'GLP-1 companion' GROUP BY ALL ORDER BY share_at_risk DESC"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "Which need state has the highest share of store x need-state pairs at risk?",
+      "SELECT `Need State`, MEASURE(`Share At Risk`) AS share_at_risk FROM {catalog}.{schema}.mv_new_year_readiness GROUP BY ALL ORDER BY share_at_risk DESC LIMIT 1"
+    ],
+    [
+      "How many alerts fired in the latest week?",
+      "SELECT count(*) AS alerts FROM {catalog}.{schema}.ny_weekly_signal WHERE is_latest AND scope IN ('Need state x region','Need state','Region') AND (alert_pace_thin_cover OR alert_owned_share_slip OR alert_region_readiness)"
+    ],
+    [
+      "Which region has the GLP-1 companion alert?",
+      "SELECT region, alert_reason FROM {catalog}.{schema}.ny_weekly_signal WHERE is_latest AND scope = 'Need state x region' AND need_state = 'GLP-1 companion' AND alert_pace_thin_cover"
+    ]
+  ]
+}

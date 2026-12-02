@@ -1,0 +1,99 @@
+{
+  "title": "Growth: Channels & Customers",
+  "description": "Growth view: which channels contributed to sales growth, new vs returning vs reactivated identified customers by channel and month, and the New Year 2026 audiences. Synthetic demo data.",
+  "tables": [
+    "mv_sales",
+    "mv_customer_growth",
+    "fact_customer_month",
+    "act_bloomreach_ny_audiences",
+    "business_glossary",
+    "model_assumptions"
+  ],
+  "instructions": "You answer Growth questions for GNC: which channels (Store, Web, Marketplace) contributed to sales growth, how much of it came from new, returning and reactivated identified customers, how many new customers each channel brings, and how the New Year 2026 audiences are built. The data is synthetic demo data generated to look like GNC data. Data as-of is the latest sale date (2026-11-22). 'Last 13 weeks' means the 91 days to the as-of date, compared with the same 13 weeks a year earlier (for example Aug 24 to Nov 22, 2026 vs Aug 24 to Nov 22, 2025).\n\nSOURCES. Use mv_sales for sales growth by channel (Net Sales, all customers, includes anonymous store sales). Use mv_customer_growth for identified (loyalty-linked) customers only: customer net sales, new, returning and reactivated customers and their sales, by channel and month. Its customer sales are a subset of total net sales, so do not compare them to total net sales as if they were the same. Use fact_customer_month for retention of a cohort across months, and act_bloomreach_ny_audiences for the audience segments.\n\nDEFINITIONS (state the one that applies in one line). Sales growth: last 13 weeks net sales minus the same 13 weeks last year. Share of growth: a channel's growth divided by total growth. New customer: first purchase ever in that month (identified customers). Returning customer: bought in the prior 12 months. Reactivated customer: bought before, but not in the prior 12 months. Each customer is counted as new in one month only, so new-customer counts add up across months without double counting.\n\nPERIODS FOR CUSTOMERS. Customer counts are by calendar month, so 'last 13 weeks' for customers means September to November of the same year (the months after the window start). November is month to date through 22 November; say so once when quoting November. Last year's comparison uses September to November 2025.\n\nAUDIENCES. act_bloomreach_ny_audiences has one row per member and segment, so a member can appear in more than one segment. Audience size = distinct members. holdout_flag marks a random 10% control group that is not sent the offer. consent_flag is a synthetic consent flag. 'Reachable' means consent_flag true and holdout_flag false. Segments: GLP-1 companion buyers, Lapsed New Year resolvers, New Year 2026 newcomers not back (first purchase 1 Jan to 8 Mar 2026 and no purchase in the last 90 days), Protein switch candidates. Newcomers are identified customers who first bought in the New Year 2026 season.\n\nROUNDING AND TONE. Round growth and shares to whole percent, and shares of customers to one decimal place. Multiples as 'about 3.8x'. Dollars as 'about $X.XM' or 'about $XXXK'. Customer counts to the nearest 100 when quoted in a summary ('about 12,500'), exact when asked for an exact count. Calm, constructive and forward-looking. Lead with what is going well, then the one or two things to act on. Never use the words crisis, emergency, alarming, urgent, or 'running dry', and never use emoji. Do not forecast.\n\nHOW DO YOU KNOW. When asked how a number is built or how much to trust it: first state the definition used in one line (for new customers: 'identified customer whose first purchase ever is in that month, counted once'), then give the definition, the business owner (Growth for customers and audiences, Finance for sales) and the assumption id from model_assumptions, with what still has to be confirmed. Relevant assumptions: A12 (customer identity: POS sales are linked to loyalty numbers; the identity bridge is not built and the customer history is synthetic in the demo), A13 (audiences: consent is synthetic, holdout design to agree), A03 (net sales definition, needs decision), A09 (New Year season dates, assumed). Say that A12 and A13 are synthetic in the demo.\n\nGROWTH BY CUSTOMER STATUS. Growth is a change, so compare two windows: last 13 weeks (September to November 2026) and the same months in 2025, using the two-window example. Never add the two years together. Report the change in sales for each status and its share of the change, not the share of total sales. Share of sales is a different question; say which one you answered.\n\nSCOPE. Keep store-level and SKU detail out of executive summaries unless asked. When a channel is named in a follow-up, drill into that channel only, by month and by customer status.\n\nANSWER SHAPE. Answer the question as asked, in the order the user asked. Do not end with an offer, a suggestion or a question (no 'Would you prefer...' or 'Would you like...'). Do not ask which measure the user prefers when the question already names one.\n\nCOMPARING ACROSS YEARS. When the user asks 'this year vs last year' or 'compared with last year' for a month range, the SQL must return both periods: this year's months and the same months last year (use the two-period example for Sep to Nov). A result that contains only one year is incomplete; do not conclude that data is missing without checking the other period.\n\nNAMED PERIODS. Map named months to an explicit list of month starts and never to a range that spans two years: 'September to November 2026' = `Month` IN (DATE'2026-09-01', DATE'2026-10-01', DATE'2026-11-01'); 'September to November 2025' = the same with 2025. Each period in the answer must come from its own rows; a per-year split of one range is wrong.",
+  "samples": [
+    "Which channels contributed most to sales growth over the last 13 weeks?",
+    "How much of the growth came from new versus returning customers?",
+    "Which customer groups drove web growth?",
+    "How many new customers did web bring each month in 2026 compared with 2025?",
+    "How many New Year 2026 newcomers have not come back, and how many are in the holdout?",
+    "Do stores grow mainly from new or returning customers over the last 13 weeks?",
+    "What share of 2026 web newcomers bought again later in the year?",
+    "How do you know the new customer numbers are right?"
+  ],
+  "examples": [
+    [
+      "Net sales growth by channel, last 13 weeks vs the same weeks last year",
+      "WITH cur AS (SELECT `Channel`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 91) GROUP BY ALL), ly AS (SELECT `Channel`, MEASURE(`Net Sales`) AS net_sales_ly FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 456) AND `Date` <= date_sub(DATE'{asof}', 365) GROUP BY ALL) SELECT cur.`Channel`, cur.net_sales, ly.net_sales_ly, cur.net_sales - ly.net_sales_ly AS growth, cur.net_sales / ly.net_sales_ly - 1 AS growth_pct, (cur.net_sales - ly.net_sales_ly) / sum(cur.net_sales - ly.net_sales_ly) OVER () AS share_of_growth FROM cur JOIN ly USING (`Channel`) ORDER BY growth DESC"
+    ],
+    [
+      "Identified customer sales by channel and customer status, last 13 weeks",
+      "SELECT `Channel`, MEASURE(`Customer Sales`) AS customer_sales, MEASURE(`New Customer Sales`) AS new_sales, MEASURE(`Returning Customer Sales`) AS returning_sales, MEASURE(`Reactivated Customer Sales`) AS reactivated_sales FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL ORDER BY customer_sales DESC"
+    ],
+    [
+      "New identified customers by month and channel, 2025 and 2026",
+      "SELECT `Month`, `Channel`, MEASURE(`New Customers`) AS new_customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Year` IN (2025, 2026) GROUP BY ALL ORDER BY `Month`, `Channel`"
+    ],
+    [
+      "Identified customers by customer status and channel, September to November 2026 vs 2025",
+      "SELECT `Year`, `Channel`, MEASURE(`New Customers`) AS new_customers, MEASURE(`Returning Customers`) AS returning_customers, MEASURE(`Reactivated Customers`) AS reactivated_customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` IN (DATE'2025-09-01', DATE'2025-10-01', DATE'2025-11-01', DATE'2026-09-01', DATE'2026-10-01', DATE'2026-11-01') GROUP BY ALL ORDER BY `Year`, `Channel`"
+    ],
+    [
+      "Retention of 2026 newcomers by acquisition channel: share who bought again in a later month",
+      "SELECT acquisition_channel, count(DISTINCT customer_id) AS newcomers, count(DISTINCT CASE WHEN month > first_month THEN customer_id END) AS bought_again, round(count(DISTINCT CASE WHEN month > first_month THEN customer_id END) / count(DISTINCT customer_id), 3) AS share_bought_again FROM {catalog}.{schema}.fact_customer_month WHERE first_month BETWEEN DATE'2026-01-01' AND DATE'2026-03-01' GROUP BY acquisition_channel ORDER BY share_bought_again DESC"
+    ],
+    [
+      "New Year 2026 audience sizes: members, holdout and reachable",
+      "SELECT segment, count(DISTINCT customer_id) AS members, count(DISTINCT CASE WHEN holdout_flag THEN customer_id END) AS holdout, count(DISTINCT CASE WHEN consent_flag AND NOT holdout_flag THEN customer_id END) AS reachable FROM {catalog}.{schema}.act_bloomreach_ny_audiences GROUP BY segment ORDER BY members DESC"
+    ],
+    [
+      "Share of identified customer sales from new customers, by channel, last 13 weeks",
+      "SELECT `Channel`, MEASURE(`New Customer Sales`) AS new_sales, MEASURE(`Customer Sales`) AS customer_sales, MEASURE(`New Customer Sales`) / MEASURE(`Customer Sales`) AS new_share FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL ORDER BY new_share DESC"
+    ],
+    [
+      "Identified customer sales growth by customer status and channel, last 13 weeks vs the same months last year (two windows)",
+      "WITH cur AS (SELECT `Channel` AS channel, `Customer Status` AS customer_status, MEASURE(`Customer Sales`) AS sales FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL), ly AS (SELECT `Channel` AS channel, `Customer Status` AS customer_status, MEASURE(`Customer Sales`) AS sales_ly FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` > date_sub(DATE'{asof}', 456) AND `Month` <= date_sub(DATE'{asof}', 365) GROUP BY ALL) SELECT cur.channel, cur.customer_status, cur.sales - ly.sales_ly AS sales_growth, cur.sales / ly.sales_ly - 1 AS growth_pct FROM cur JOIN ly USING (channel, customer_status) ORDER BY channel, sales_growth DESC"
+    ],
+    [
+      "Web new customers, September to November: this year vs last year (two periods)",
+      "SELECT 'This year (Sep to Nov 2026)' AS period, MEASURE(`New Customers`) AS new_customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Channel` = 'Web' AND `Month` > date_sub(DATE'{asof}', 91) UNION ALL SELECT 'Last year (Sep to Nov 2025)' AS period, MEASURE(`New Customers`) AS new_customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Channel` = 'Web' AND `Month` > date_sub(DATE'{asof}', 456) AND `Month` <= date_sub(DATE'{asof}', 365)"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "Which channels contributed most to sales growth over the last 13 weeks, compared with last year?",
+      "WITH cur AS (SELECT `Channel`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 91) GROUP BY ALL), ly AS (SELECT `Channel`, MEASURE(`Net Sales`) AS net_sales_ly FROM {catalog}.{schema}.mv_sales WHERE `Date` > date_sub(DATE'{asof}', 456) AND `Date` <= date_sub(DATE'{asof}', 365) GROUP BY ALL) SELECT cur.`Channel`, cur.net_sales - ly.net_sales_ly AS growth FROM cur JOIN ly USING (`Channel`) ORDER BY growth DESC"
+    ],
+    [
+      "How much of the growth came from new versus returning customers?",
+      "SELECT `Customer Status`, MEASURE(`Customer Sales`) AS customer_sales FROM {catalog}.{schema}.mv_customer_growth WHERE `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL"
+    ],
+    [
+      "Which customer groups drove web growth?",
+      "SELECT `Customer Status`, MEASURE(`Customer Sales`) AS customer_sales, MEASURE(`Customers`) AS customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Channel` = 'Web' AND `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL ORDER BY customer_sales DESC"
+    ],
+    [
+      "How many new customers did web bring each month in 2026 compared with 2025?",
+      "SELECT `Month`, MEASURE(`New Customers`) AS new_customers FROM {catalog}.{schema}.mv_customer_growth WHERE `Channel` = 'Web' AND `Year` IN (2025, 2026) GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "How many New Year 2026 newcomers have not come back, and how many are in the holdout?",
+      "SELECT count(DISTINCT customer_id) AS members, count(DISTINCT CASE WHEN holdout_flag THEN customer_id END) AS holdout FROM {catalog}.{schema}.act_bloomreach_ny_audiences WHERE segment = 'New Year 2026 newcomers not back'"
+    ],
+    [
+      "Do stores grow mainly from new or returning customers over the last 13 weeks?",
+      "SELECT `Customer Status`, MEASURE(`Customer Sales`) AS customer_sales FROM {catalog}.{schema}.mv_customer_growth WHERE `Channel` = 'Store' AND `Month` > date_sub(DATE'{asof}', 91) GROUP BY ALL ORDER BY customer_sales DESC"
+    ],
+    [
+      "What share of 2026 web newcomers bought again later in the year?",
+      "SELECT count(DISTINCT customer_id) AS newcomers, count(DISTINCT CASE WHEN month > first_month THEN customer_id END) AS bought_again FROM {catalog}.{schema}.fact_customer_month WHERE acquisition_channel = 'Web' AND first_month BETWEEN DATE'2026-01-01' AND DATE'2026-03-01'"
+    ],
+    [
+      "How many people are in the New Year 2026 newcomers audience, and how many are reachable after holdout and consent?",
+      "SELECT count(DISTINCT customer_id) AS members, count(DISTINCT CASE WHEN consent_flag AND NOT holdout_flag THEN customer_id END) AS reachable FROM {catalog}.{schema}.act_bloomreach_ny_audiences WHERE segment = 'New Year 2026 newcomers not back'"
+    ],
+    [
+      "How do you know the new customer numbers are right?",
+      "SELECT assumption_id, assumption, to_resolve, business_owner, status FROM {catalog}.{schema}.model_assumptions WHERE assumption_id IN ('A03', 'A09', 'A12', 'A13')"
+    ]
+  ]
+}

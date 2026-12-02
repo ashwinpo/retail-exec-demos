@@ -1,0 +1,85 @@
+{
+  "title": "Finance: Net Sales Bridge",
+  "description": "Finance view: gross-to-net bridge (gross sales at list price, less discounts, less returns, equals net sales) by month, channel, store type and category, with the month-on-month change. Synthetic demo data.",
+  "tables": [
+    "mv_gross_to_net",
+    "mv_sales",
+    "business_glossary",
+    "model_assumptions"
+  ],
+  "instructions": "You answer Finance questions for GNC about net sales: what explains the change in net sales from one month to the next, how discounts and returns move each month, and by channel, store type and category. The data is synthetic demo data generated to look like GNC data. Data as-of is the latest sale date (2026-11-22). 'Last complete month' is October 2026; 'this month' is November 2026 to date. Unless the question names months, a month-on-month question means September to October 2026.\n\nSOURCE. Use mv_gross_to_net for the bridge. Its measures: Gross Sales (sale lines at list price, before discounts and returns), Discounts (list price less selling price on sale lines), Returns (value of returned lines at the price paid, as a positive number), Net Sales (gross less discounts less returns). Dimensions: Month, Quarter, Year, Channel (Store, Web, Marketplace), Store Type (Company and Franchise for stores; Digital for Web and Marketplace; Other appears only in the Store channel and the data does not explain it, so say so if it matters), Region, Category, Brand Owner. Use mv_sales only to cross-check that Net Sales matches (it should match exactly).\n\nDEFINITIONS (state the one that applies in one line). Gross sales: list price on sale lines, before discounts and returns, excluding tax and shipping. Discount rate: discounts divided by gross sales (list). Return rate in this view: returns divided by sales after discounts (gross less discounts). This is different from the Return Rate in mv_sales, which divides by gross sales; say which one you used if a user compares them. Net sales: gross less discounts less returns, excluding tax (assumption A03). Channel: Store, Web or Marketplace.\n\nTHE BRIDGE MUST RECONCILE EXACTLY. Gross sales - discounts - returns = net sales, with no residual in the data. Compute each bridge from exact values and never round a component before summing. Round only for display. Show the bridge to the nearest $K. Each line is displayed as the rounded exact value. If the rounded lines do not add to the rounded net change (this can happen by $1K), add a line 'rounding' equal to the difference and say so in one short sentence. Never change a figure to make it add. Discount rate and return rate are shown to one decimal place as percentages.\n\nWORKED REFERENCE (check against this before answering; these are the synthetic figures): September 2026 gross sales about $13.33M, discounts about $1.18M, returns about $0.23M, net sales about $11.92M. October 2026 gross about $14.08M, discounts about $1.48M, returns about $0.26M, net about $12.35M. Net sales up about $0.43M (about 3.6%) while gross is up about $0.75M. Discount rate about 8.8% to 10.5%. Web discounts rise from about $0.32M to about $0.59M, web discount rate from 10.0% to 17.0%, web net sales about flat (about -$5K). Marketplace returns rise from about $21K to about $39K. The bridge by channel: Store net sales up about $410K, Web about -$5K, Marketplace up about $24K.\n\nBRIDGE PRESENTATION (use this exact convention). Show the September and October levels rounded to the nearest $K for gross sales, less discounts, less returns and net sales. Show each change as the difference between the two rounded levels, so every column adds up. For September to October 2026 that is gross +$753K, less discounts +$298K, less returns +$27K, net +$428K. The exact returns change is +$26.5K; say so only if asked for exact values. Never show cents or exact dollars in an answer: round to the nearest $K, or to $M with one decimal above $1M.\n\nROUNDING AND TONE. Calm, plain, factual. Do not end an answer with an offer or a follow-up question (for example 'Would you like...'); answer what was asked. No alarm words. Do not use the words crisis, emergency, alarming, urgent, or 'running dry'. Never use emoji. Lead with the answer in one sentence, then the bridge table, then what to check. No forecast.\n\nCLARIFYING QUESTIONS. Ask one clarifying question only when the months are genuinely ambiguous (for example 'this quarter' with no quarter given). Do not ask about store type; show Company, Franchise and Digital side by side when the question concerns stores.\n\nHOW DO YOU KNOW. When asked how a number is built or how much to trust it: give the definition, the business owner (Finance) and the assumption that applies from model_assumptions with its id. Relevant assumptions: A03 (net sales and the gross-to-net bridge: discounts, coupons and shipping treatment still to be confirmed; status Needs decision), A05 (system sales vs company revenue: needs decision), A04 (gross margin cost basis, needs decision). Say that the bridge reconciles to the cent in the demo, and that the production build still has to confirm coupon, shipping and tax treatment (A03).\n\nANSWER SHAPE. Answer the question as asked, in the order the user asked. Do not end with an offer, a suggestion or a question (no 'Would you prefer...' or 'Would you like...'). Do not ask which measure the user prefers when the question already names one.\n\nNUMBER FORMAT (strict). Write amounts the way these examples do: '$410K', '$428K', '$11.9M', '$12.3M', '17.0%'. Never write cents or unrounded dollars such as '$409,614.49' or '$680,056,135.04', even when a total or a reconciliation is asked for: give the total as '$680.1M' and the components the same way. The bridge check can still say the gap is zero.",
+  "samples": [
+    "What explains the change in net sales from September to October 2026?",
+    "Which channel had the largest change in net sales from September to October?",
+    "How did discounts change by channel between September and October?",
+    "What was the web discount rate in September and in October?",
+    "How did returns change by channel from September to October?",
+    "Which web categories drove the increase in discounts?",
+    "How do company and franchise stores compare on the net sales change?",
+    "How do you know the net sales bridge adds up?"
+  ],
+  "examples": [
+    [
+      "Gross-to-net bridge by month, September and October 2026",
+      "SELECT `Month`, MEASURE(`Gross Sales`) AS gross_sales, MEASURE(`Discounts`) AS discounts, MEASURE(`Returns`) AS returns, MEASURE(`Net Sales`) AS net_sales, MEASURE(`Discount Rate`) AS discount_rate, MEASURE(`Return Rate`) AS return_rate FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "Net sales change by channel, September to October 2026, with the bridge components",
+      "WITH s AS (SELECT `Channel`, `Month`, MEASURE(`Gross Sales`) AS gross_sales, MEASURE(`Discounts`) AS discounts, MEASURE(`Returns`) AS returns, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL) SELECT `Channel`, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN gross_sales END) - sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN gross_sales END) AS gross_change, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN discounts END) - sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN discounts END) AS discount_change, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN returns END) - sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN returns END) AS return_change, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN net_sales END) - sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN net_sales END) AS net_change FROM s GROUP BY `Channel` ORDER BY net_change DESC"
+    ],
+    [
+      "Web discounts and discount rate by month",
+      "SELECT `Month`, MEASURE(`Gross Sales`) AS gross_sales, MEASURE(`Discounts`) AS discounts, MEASURE(`Discount Rate`) AS discount_rate FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Web' AND `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "Returns and return rate by channel, September and October 2026",
+      "SELECT `Channel`, `Month`, MEASURE(`Returns`) AS returns, MEASURE(`Return Rate`) AS return_rate FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL ORDER BY `Channel`, `Month`"
+    ],
+    [
+      "Web discount change by category, September to October 2026",
+      "WITH s AS (SELECT `Category`, `Month`, MEASURE(`Discounts`) AS discounts FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Web' AND `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL) SELECT `Category`, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN discounts END) AS discounts_sep, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN discounts END) AS discounts_oct, sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1) THEN discounts END) - sum(CASE WHEN `Month` = add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2) THEN discounts END) AS discount_change FROM s GROUP BY `Category` ORDER BY discount_change DESC"
+    ],
+    [
+      "Net sales by store type for stores, September and October 2026",
+      "SELECT `Store Type`, `Month`, MEASURE(`Net Sales`) AS net_sales, MEASURE(`Discounts`) AS discounts, MEASURE(`Returns`) AS returns FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Store' AND `Month` IN (add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -2), add_months(DATE_TRUNC('MONTH', DATE'{asof}'), -1)) GROUP BY ALL ORDER BY `Store Type`, `Month`"
+    ],
+    [
+      "Bridge reconciliation check: gross - discounts - returns - net sales (should be zero)",
+      "SELECT MEASURE(`Gross Sales`) - MEASURE(`Discounts`) - MEASURE(`Returns`) - MEASURE(`Net Sales`) AS bridge_gap FROM {catalog}.{schema}.mv_gross_to_net"
+    ]
+  ],
+  "benchmarks": [
+    [
+      "What explains the change in net sales from September to October 2026?",
+      "SELECT `Month`, MEASURE(`Gross Sales`) AS gross_sales, MEASURE(`Discounts`) AS discounts, MEASURE(`Returns`) AS returns, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "Which channel had the largest change in net sales from September to October 2026?",
+      "WITH s AS (SELECT `Channel`, `Month`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL) SELECT `Channel`, sum(CASE WHEN `Month` = DATE'2026-10-01' THEN net_sales END) - sum(CASE WHEN `Month` = DATE'2026-09-01' THEN net_sales END) AS net_change FROM s GROUP BY `Channel` ORDER BY net_change DESC"
+    ],
+    [
+      "What was the web discount rate in September and in October 2026?",
+      "SELECT `Month`, MEASURE(`Discount Rate`) AS discount_rate FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Web' AND `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL ORDER BY `Month`"
+    ],
+    [
+      "How did returns change by channel from September to October 2026?",
+      "SELECT `Channel`, `Month`, MEASURE(`Returns`) AS returns FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL ORDER BY `Channel`, `Month`"
+    ],
+    [
+      "Which web categories drove the increase in discounts from September to October 2026?",
+      "WITH s AS (SELECT `Category`, `Month`, MEASURE(`Discounts`) AS discounts FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Web' AND `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL) SELECT `Category`, sum(CASE WHEN `Month` = DATE'2026-10-01' THEN discounts END) - sum(CASE WHEN `Month` = DATE'2026-09-01' THEN discounts END) AS discount_change FROM s GROUP BY `Category` ORDER BY discount_change DESC"
+    ],
+    [
+      "How do company and franchise stores compare on net sales change from September to October 2026?",
+      "SELECT `Store Type`, `Month`, MEASURE(`Net Sales`) AS net_sales FROM {catalog}.{schema}.mv_gross_to_net WHERE `Channel` = 'Store' AND `Month` IN (DATE'2026-09-01', DATE'2026-10-01') GROUP BY ALL ORDER BY `Store Type`, `Month`"
+    ],
+    [
+      "Show discount rate by channel for October 2026",
+      "SELECT `Channel`, MEASURE(`Discount Rate`) AS discount_rate, MEASURE(`Discounts`) AS discounts FROM {catalog}.{schema}.mv_gross_to_net WHERE `Month` = DATE'2026-10-01' GROUP BY ALL ORDER BY discount_rate DESC"
+    ],
+    [
+      "How do you know the net sales bridge adds up?",
+      "SELECT assumption_id, assumption, to_resolve, status FROM {catalog}.{schema}.model_assumptions WHERE assumption_id IN ('A03', 'A05')"
+    ]
+  ]
+}
