@@ -18,7 +18,7 @@ Both read one demo schema. In this guide that is `dev.dbx_exec_demo`; use the ca
 - Show the SQL before any write outside a file in this repo. Running a repo file with the runner notebook is allowed.
 - Never change existing objects outside the demo schema. Never use `--force`.
 - STOP and ask before: (a) creating the Lakebase project, (b) creating the app, (c) granting anything to anyone,
-  (d) any change to a file in this repo other than `apps/workbench-appkit/app.yaml`.
+  (d) any change to a file in this repo other than `apps/workbench-appkit-standalone/app.yaml`.
 - Keep a run log in your reply: step, what you ran, the check result.
 
 ## How to run a SQL file
@@ -85,7 +85,8 @@ re-explain pairs whose inputs changed.
 - If more than 30 percent start with `Check:`, stop and report the top three causes. Do not edit the prompt yourself.
 
 ## Step 5. Real cancellation mix for the swap screen
-Follow the header of `sql/dev/67_cancel_mix_dev.sql` first (DESCRIBE, join rate). Then run it with the runner.
+Follow the header of `sql/dev/67_cancel_mix_dev.sql` first. It needs an adapter view `v_all_product` over the full
+product master (every product, active or not), because many subscription products sell online only. Then run it.
 
 **Check:** `SELECT source, count(*) FROM wb_cancel_mix GROUP BY 1` shows only `subscription_cancel_facts`;
 shares sum to about 100 for each subclass_key.
@@ -106,12 +107,13 @@ one database, smallest size, and report: project, branch, database and endpoint 
 Do not create the `app` or `appkit` schemas yourself. The app creates them on first start, so its service principal
 owns them. If a person connects first and creates them, the app fails with `permission denied for schema app`.
 
-## Step 8. Can the app build here?
-Databricks Apps installs npm packages at build time. Ask the platform team, or check with Ashwin, whether apps in this
-workspace can reach an npm registry. If not, stop: Ashwin will provide a prebuilt bundle.
+## Step 8. Which app folder to deploy
+Dev cannot reach an npm registry, so deploy the prebuilt folder `apps/workbench-appkit-standalone`. It has no
+`package.json`, so Databricks Apps skips the install step and runs `node server.mjs`. The build log should say
+`No dependencies file found. Skipping installation.` Do not deploy `apps/workbench-appkit` here; it needs npm.
 
 ## Step 9. Configure and create the app (STOP: ask first)
-1. Edit `apps/workbench-appkit/app.yaml` in the Git folder. Change only these two values:
+1. Edit `apps/workbench-appkit-standalone/app.yaml` in the Git folder. Change only these two values:
    - `WB_SCHEMA` to `<catalog>.<schema>`, for example `dev.dbx_exec_demo`
    - `WB_DATA_LABEL` to `GNC dev data`
 2. Create the app `assortment-workbench` with three resources. The resource keys must be exactly these, because
@@ -119,7 +121,7 @@ workspace can reach an npm registry. If not, stop: Ashwin will provide a prebuil
    - `sql-warehouse`: the demo SQL warehouse, CAN_USE
    - `genie-space`: the Assortment & Science Workbench space from step 6, CAN_RUN
    - `postgres`: the Lakebase database from step 7, CAN_CONNECT_AND_CREATE
-3. Deploy from the Git folder path `.../apps/workbench-appkit`.
+3. Deploy from the Git folder path `.../apps/workbench-appkit-standalone`.
 4. Grant the app's service principal USE CATALOG, USE SCHEMA and SELECT on the demo schema only (STOP: ask first).
 5. Share the app with Ashwin, Ram and Harshida only.
 
@@ -137,11 +139,10 @@ workspace can reach an npm registry. If not, stop: Ashwin will provide a prebuil
 |---|---|
 | Score thresholds for Same and Close | `workbench_config` rows `judge_same_threshold`, `judge_close_threshold`; then re-run step 3 |
 | Opportunity rule (growth and share) | `workbench_config` rows `opp_growth_min`, `opp_share_max`; then re-run step 3 |
-| Queue copy and headlines | `apps/workbench-appkit/client/src/workbench/queueCopy.tsx`, `Home.tsx` |
-| Story slides | `apps/workbench-appkit/client/src/workbench/storySlides.tsx` |
-| Header label | `WB_DATA_LABEL` in `app.yaml` |
+| Header label | `WB_DATA_LABEL` in `apps/workbench-appkit-standalone/app.yaml` |
 
-Code edits need a redeploy, and the app rebuilds itself. Report the files you changed.
+Copy, chart and screen changes are code changes in `apps/workbench-appkit`. They need a rebuild with
+`scripts/build_standalone.sh` on a machine with npm, so ask Ashwin; do not edit `server.mjs` or `client/dist`.
 
 ## Known failures and fixes
 | Symptom | Cause | Fix |
@@ -149,7 +150,7 @@ Code edits need a redeploy, and the app rebuilds itself. Report the files you ch
 | App crashes, `permission denied for schema app` | A person created the Lakebase schemas before the app did | Ask Ashwin. Grant the SP USAGE and CREATE on schemas `app` and `appkit`, and DML on `app` tables |
 | `/api/wb/<name>` returns 404 Unknown view | The query file is missing under `config/queries/` | Check the file name. Keys look like `wb_swaps` |
 | A chart is empty | A `wb_*` view returned no rows | Run that view's SQL and report |
-| Build fails on npm | No registry access | Stop. See step 8 |
+| Build fails on npm | The wrong folder was deployed | Deploy `apps/workbench-appkit-standalone` (step 8) |
 
 ## Report at the end
 Git folder path and commit, the step 2 object table, the step 3 to 5 checks, the Genie scorecard, the app URL and

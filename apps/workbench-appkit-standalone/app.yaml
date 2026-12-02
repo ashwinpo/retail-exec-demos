@@ -1,0 +1,17 @@
+command: ['node', 'server.mjs']
+env:
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: DATABRICKS_GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: postgres
+  # Schema holding the wb_* views. Server-side only: the browser never sends a schema. Change it per target.
+  - name: WB_SCHEMA
+    value: 'gnc_exec_mirror.dbx_exec_demo'
+  # Label shown in the header and footer. Mirror: Synthetic data. Customer dev: for example GNC dev data.
+  - name: WB_DATA_LABEL
+    value: 'Synthetic data'
+  # AppKit enables its Remote Bridge dev tunnel on deployed apps for any app user unless this is set.
+  - name: DISABLE_REMOTE_SERVING
+    value: 'true'

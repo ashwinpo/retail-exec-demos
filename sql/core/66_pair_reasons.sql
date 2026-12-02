@@ -13,9 +13,9 @@ CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.v_pair_reason_input AS
 SELECT p.pair_id, p.fit,
   concat(
     'Other-brand product: ', tp.product_name, '. Brand: ', tp.brand_name,
-    '. Shopper need: ', tp.need, '. Form: ', tp.form, '. Size: ', concat(tp.size_qty, ' ', tp.size_unit), '. Price band: ', tp.price_band, '.\n',
+    '. Shopper need: ', CASE WHEN tp.need = tp.category_name THEN 'not tagged' ELSE tp.need END, '. Form: ', tp.form, '. Size: ', concat(tp.size_qty, ' ', tp.size_unit), '. Price band: ', tp.price_band, '.\n',
     'GNC product: ', own.product_name,
-    '. Shopper need: ', own.need, '. Form: ', own.form, '. Size: ', concat(own.size_qty, ' ', own.size_unit), '. Price band: ', own.price_band, '.\n',
+    '. Shopper need: ', CASE WHEN own.need = own.category_name THEN 'not tagged' ELSE own.need END, '. Form: ', own.form, '. Size: ', concat(own.size_qty, ' ', own.size_unit), '. Price band: ', own.price_band, '.\n',
     'Verdict: ', p.fit, '.') AS facts
 FROM {{catalog}}.{{schema}}.wb_pair p
 JOIN {{catalog}}.{{schema}}.wb_product tp ON tp.product_id = p.tp_product_id
@@ -31,8 +31,8 @@ USING (
         'Write one sentence of at most 25 words: what matches and what differs (job, form, size, flavour, price band). ',
         'Use only the facts below. Do not mention scores. Plain words, no quotes, no dashes. ',
         'The verdict rule: a fair alternative does the same job for the shopper in the same physical form. Size may differ within a band. ',
-        'Flavour and price band never change the verdict, so mention them as differences only. The Form field is authoritative; do not infer form from names. ',
-        'If the facts clearly contradict the verdict on job or form, start with Check: and say why.\n\n', i.facts),
+        'Flavour and price band never change the verdict, so mention them as differences only. The Form field is authoritative; do not infer form from names. A need of not tagged and a form of Other are unknown, never a difference. ',
+        'Only when the verdict is Same use and format or Close alternative and the known facts clearly contradict it on job or form, start with Check: and say why.\n\n', i.facts),
       modelParameters => named_struct('max_tokens', 90, 'temperature', 0.0))) AS reason
   FROM {{catalog}}.{{schema}}.v_pair_reason_input i
   LEFT ANTI JOIN {{catalog}}.{{schema}}.pair_reason r ON r.pair_id = i.pair_id AND r.input_hash = sha2(i.facts, 256)

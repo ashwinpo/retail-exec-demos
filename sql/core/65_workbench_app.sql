@@ -29,13 +29,16 @@ FROM {{catalog}}.{{schema}}.workbench_config;
 
 -- ============ 1. product form, need and price band (derived, not class_name) ============
 CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.wb_form AS
+-- Same rule is repeated in sql/dev/67_cancel_mix_dev.sql for non-active products. Change both together.
+-- Size units seen: CT count, CP caplets, TB tablets, SG softgels, BR bars, PK packets, LB OZ GM SV powders, ML FZ liquids, EA each.
 SELECT p.product_id,
   CASE
     WHEN lower(p.product_name) RLIKE '\\b(gumm(y|ies)|chews?)\\b' THEN 'Gummy'
-    WHEN lower(p.product_name) RLIKE '\\b(tablets?|caplets?)\\b' THEN 'Tablet'
+    WHEN lower(p.product_name) RLIKE '\\b(tablets?|caplets?)\\b' OR p.size_unit IN ('TB', 'CP') THEN 'Tablet'
+    WHEN lower(p.product_name) RLIKE '\\b(softgels?|capsules?|caps|vcaps)\\b' OR p.size_unit = 'SG' THEN 'Capsule'
     WHEN lower(p.product_name) RLIKE '\\b(powder|greens)\\b' THEN 'Powder'
-    WHEN lower(p.product_name) RLIKE '\\b(ready to drink|rtd|drink|can)\\b' THEN 'Liquid'
-    WHEN lower(p.product_name) RLIKE '\\b(sticks?|packets?)\\b' THEN 'Stick pack'
+    WHEN lower(p.product_name) RLIKE '\\b(ready to drink|rtd|drink|shot|cans)\\b' OR p.size_unit IN ('ML', 'FZ') THEN 'Liquid'
+    WHEN lower(p.product_name) RLIKE '\\b(sticks?|packets?)\\b' OR p.size_unit = 'PK' THEN 'Stick pack'
     WHEN lower(p.product_name) RLIKE '\\bbars?\\b' OR p.size_unit = 'BR' THEN 'Bar'
     WHEN lower(p.product_name) RLIKE '\\b(chips?|snacks?)\\b' THEN 'Snack'
     WHEN p.size_unit IN ('LB', 'OZ', 'SV', 'GM') THEN 'Powder'
