@@ -62,7 +62,7 @@ export function SwapPanels({ swap: s, labels, cancel }: Props) {
         </div>
         <div className="cap">
           {s.reason_is_ai ? 'Reason written by a second AI call (ai_query) from the product attributes. ' : ''}
-          Thresholds: strong at 1.50 or above with the same form; close at 0.75 or above.
+          Strong and close thresholds on the 0 to 2 judge score are set in workbench_config; strong also needs the same form.
         </div>
       </div>
 
