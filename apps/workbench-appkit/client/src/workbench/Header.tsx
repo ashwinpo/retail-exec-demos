@@ -2,10 +2,11 @@ import { useDataLabel } from './dataLabel';
 
 interface Props {
   onActivity: () => void;
+  onAsk: () => void;
   onStory: () => void;
 }
 
-export function Header({ onActivity, onStory }: Props) {
+export function Header({ onActivity, onAsk, onStory }: Props) {
   const dataLabel = useDataLabel();
   return (
     <header className="top">
@@ -16,6 +17,9 @@ export function Header({ onActivity, onStory }: Props) {
       {dataLabel ? <span className="pill">{dataLabel}</span> : null}
       <div className="sp" />
       <span style={{ fontSize: 12, color: 'var(--mute)' }}>Powered by Databricks</span>
+      <button type="button" className="btn askbtn" onClick={onAsk}>
+        Ask Genie
+      </button>
       <button type="button" className="btn actv" onClick={onActivity}>
         Activity
       </button>

@@ -5,6 +5,46 @@ import type { SQLTypeMarker, SQLStringMarker, SQLNumberMarker, SQLBooleanMarker,
 
 declare module "@databricks/appkit-ui/react" {
   interface QueryRegistry {
+    wb_assertion: {
+        name: "wb_assertion";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          id: string;
+          /** @sqlType STRING */
+          severity: string;
+          /** @sqlType STRING */
+          check_name: string;
+          /** @sqlType BIGINT */
+          failures: number;
+          /** @sqlType ARRAY<STRING> */
+          examples: unknown[];
+        }>;
+      };
+    wb_brief: {
+        name: "wb_brief";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          scope_key: string;
+          /** @sqlType STRING */
+          do_first_text: string;
+          /** @sqlType STRING */
+          segments_json: string;
+          /** @sqlType STRING */
+          suggested_json: string;
+          /** @sqlType TIMESTAMP */
+          built_at: string;
+          /** @sqlType DATE */
+          asof_date: string;
+        }>;
+      };
     wb_cancel_mix: {
         name: "wb_cancel_mix";
         parameters: {
@@ -65,6 +105,120 @@ declare module "@databricks/appkit-ui/react" {
           chart_categories: number;
         }>;
       };
+    wb_category_price: {
+        name: "wb_category_price";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          category_name: string;
+          /** @sqlType STRING */
+          basis: string;
+          /** @sqlType DOUBLE */
+          gnc_median_usd_per_basis: number;
+          /** @sqlType DOUBLE */
+          other_median_usd_per_basis: number;
+          /** @sqlType DOUBLE */
+          gnc_units_on_basis: number;
+          /** @sqlType DOUBLE */
+          other_units_on_basis: number;
+          /** @sqlType DOUBLE */
+          gnc_units_total: number;
+          /** @sqlType DOUBLE */
+          other_units_total: number;
+          /** @sqlType DOUBLE */
+          gnc_basis_coverage_pct: number;
+          /** @sqlType DOUBLE */
+          other_basis_coverage_pct: number;
+          /** @sqlType DOUBLE */
+          gnc_below_list_pct: number;
+          /** @sqlType DOUBLE */
+          other_below_list_pct: number;
+          /** @sqlType DOUBLE */
+          gnc_list_units: number;
+          /** @sqlType DOUBLE */
+          other_list_units: number;
+          /** @sqlType STRING */
+          basis_label: string;
+          /** @sqlType DOUBLE */
+          price_index_gnc_vs_other: number;
+          /** @sqlType BOOLEAN */
+          price_ok: boolean;
+          /** @sqlType STRING */
+          reason_if_not_ok: string;
+        }>;
+      };
+    wb_category_rank: {
+        name: "wb_category_rank";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          category_name: string;
+          /** @sqlType BOOLEAN */
+          focus: boolean;
+          /** @sqlType DOUBLE */
+          other_units_per_month_at_stake: number;
+          /** @sqlType BIGINT */
+          swaps_n: number;
+          /** @sqlType BIGINT */
+          gaps_n: number;
+          /** @sqlType BIGINT */
+          lots_n: number;
+          /** @sqlType INT */
+          rank_value: number;
+        }>;
+      };
+    wb_deal_dropped: {
+        name: "wb_deal_dropped";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          dropped_because: string;
+          /** @sqlType BIGINT */
+          deal_items: number;
+        }>;
+      };
+    wb_gap_deals: {
+        name: "wb_gap_deals";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          category_name: string;
+          /** SYNTHETIC: generated for the mirror, not customer data */
+          product_id: string;
+          /** @sqlType STRING */
+          product_name: string;
+          /** SYNTHETIC: generated for the mirror, not customer data */
+          event_id: number;
+          /** SYNTHETIC: generated for the mirror, not customer data */
+          deal_code: string;
+          /** @sqlType STRING */
+          deal_kind_inferred: string;
+          /** @sqlType STRING */
+          scope: string;
+          /** @sqlType BIGINT */
+          stores_n: number;
+          /** SYNTHETIC: generated for the mirror, not customer data */
+          start_date: string;
+          /** SYNTHETIC: generated for the mirror, not customer data */
+          end_date: string;
+          /** @sqlType STRING */
+          depth_text: string;
+          /** @sqlType BOOLEAN */
+          active_on_asof: boolean;
+        }>;
+      };
     wb_kpi: {
         name: "wb_kpi";
         parameters: {
@@ -98,6 +252,59 @@ declare module "@databricks/appkit-ui/react" {
           opportunity_categories: number;
           /** @sqlType DATE */
           asof: string;
+        }>;
+      };
+    wb_lot_plan: {
+        name: "wb_lot_plan";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          lot_key: string;
+          /** @sqlType STRING */
+          lot_number: string;
+          /** @sqlType STRING */
+          product_id: string;
+          /** @sqlType STRING */
+          product_name: string;
+          /** @sqlType STRING */
+          category_name: string;
+          /** @sqlType STRING */
+          dc_name: string;
+          /** @sqlType DOUBLE */
+          on_hand_units: number;
+          /** @sqlType DOUBLE */
+          units_per_wk: number;
+          /** @sqlType INT */
+          days_to_expiry: number;
+          /** @sqlType DOUBLE */
+          days_on_hand_here: number;
+          /** @sqlType DOUBLE */
+          units_unsold_at_expiry: number;
+          /** @sqlType STRING */
+          suggested_action: string;
+          /** @sqlType INT */
+          markdown_pct: number;
+          /** @sqlType STRING */
+          target_dc: string;
+          /** @sqlType DOUBLE */
+          target_units_per_wk: number;
+          /** @sqlType BIGINT */
+          target_on_hand_units: number;
+          /** @sqlType DOUBLE */
+          target_days_to_clear: number;
+          /** @sqlType STRING */
+          best_dc: string;
+          /** @sqlType DOUBLE */
+          best_days_to_clear: number;
+          /** @sqlType INT */
+          transit_days: number;
+          /** @sqlType STRING */
+          centres_json: string;
+          /** @sqlType STRING */
+          reason_text: string;
         }>;
       };
     wb_lots: {
@@ -260,6 +467,41 @@ declare module "@databricks/appkit-ui/react" {
           cancel_key: string;
         }>;
       };
+    wb_pair_price: {
+        name: "wb_pair_price";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          pair_id: string;
+          /** @sqlType STRING */
+          tp_product_id: string;
+          /** @sqlType STRING */
+          own_product_id: string;
+          /** @sqlType STRING */
+          basis: string;
+          /** @sqlType STRING */
+          basis_label: string;
+          /** @sqlType DOUBLE */
+          tp_usd_per_basis: number;
+          /** @sqlType DOUBLE */
+          own_usd_per_basis: number;
+          /** @sqlType DOUBLE */
+          tp_units: number;
+          /** @sqlType DOUBLE */
+          own_units: number;
+          /** @sqlType DOUBLE */
+          tp_margin_pct: number;
+          /** @sqlType DOUBLE */
+          own_margin_pct: number;
+          /** @sqlType DOUBLE */
+          margin_pts: number;
+          /** @sqlType BOOLEAN */
+          price_ok: boolean;
+        }>;
+      };
     wb_swaps: {
         name: "wb_swaps";
         parameters: {
@@ -333,6 +575,62 @@ declare module "@databricks/appkit-ui/react" {
           own_trend: unknown[];
           /** @sqlType BIGINT */
           tp_months_ahead: number;
+          /** @sqlType STRING */
+          own_product_id: string;
+        }>;
+      };
+    wb_threshold: {
+        name: "wb_threshold";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType DOUBLE */
+          same_min: number;
+          /** @sqlType DOUBLE */
+          close_min: number;
+          /** @sqlType DOUBLE */
+          opp_growth_min: number;
+          /** @sqlType DOUBLE */
+          opp_share_max: number;
+          /** @sqlType INT */
+          chart_categories: number;
+          /** @sqlType DOUBLE */
+          split_min_prior: number;
+          /** @sqlType DOUBLE */
+          capture_rate: number;
+          /** @sqlType INT */
+          transit_days: number;
+          /** @sqlType DOUBLE */
+          min_coverage_pct: number;
+          /** @sqlType DOUBLE */
+          min_units: number;
+        }>;
+      };
+    wb_value: {
+        name: "wb_value";
+        parameters: {
+          /** STRING - use sql.string() */
+          wb_schema: SQLStringMarker;
+        };
+        result: Array<{
+          /** @sqlType STRING */
+          item_key: string;
+          /** @sqlType STRING */
+          item_kind: string;
+          /** @sqlType STRING */
+          category_name: string;
+          /** @sqlType DOUBLE */
+          units_per_month: number;
+          /** @sqlType DOUBLE */
+          capture_rate: number;
+          /** @sqlType DOUBLE */
+          est_units_to_gnc_per_month: number;
+          /** @sqlType DOUBLE */
+          units_unsold_at_expiry: number;
+          /** @sqlType DOUBLE */
+          value_units: number;
         }>;
       };
   }

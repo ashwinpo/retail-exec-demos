@@ -39,6 +39,17 @@ export async function ensureDecisionTables(appkit: AppKitLike): Promise<void> {
     decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     payload JSONB NOT NULL DEFAULT '{}'::jsonb
   )`);
+  // Actions taken from a Genie answer (v2 hand-off). Undo sets undone_at; rows are never deleted.
+  await appkit.lakebase.query(`CREATE TABLE IF NOT EXISTS app.handoff_note (
+    note_id BIGSERIAL PRIMARY KEY,
+    scope_key TEXT NOT NULL,
+    owner_team TEXT NOT NULL,
+    text TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'genie',
+    who TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    undone_at TIMESTAMPTZ
+  )`);
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -47,7 +58,8 @@ export const PairDecision = z
   .object({
     pair_id: text(64),
     tp_product_id: text(64),
-    decision: z.enum(['approve', 'reject', 'fair_match']),
+    // undo appends a row; the latest row per product wins, so the log keeps both.
+    decision: z.enum(['approve', 'reject', 'fair_match', 'undo']),
     // Rejections for fit, format or dose move the product to development opportunities. Stay reasons only reject.
     reason: z
       .enum([
@@ -64,17 +76,25 @@ export const PairDecision = z
 
 export const OpportunityDecision = z.object({
   opp_key: text(200),
-  decision: z.enum(['shortlist', 'watch', 'pass']),
+  decision: z.enum(['shortlist', 'watch', 'pass', 'undo']),
   note: z.string().trim().max(2000).default(''),
 });
 
 export const LotDecision = z
   .object({
     lot_id: text(64),
-    action: z.enum(['Transfer', 'Promote in stores', 'Mark down', 'Leave as is']),
+    action: z.enum(['Transfer', 'Promote in stores', 'Mark down', 'Leave as is', 'Undo']),
     target_dc: z.string().trim().max(64).optional(),
     reason: z.string().trim().max(400).optional(),
   })
   .refine((v) => v.action !== 'Transfer' || (v.target_dc !== undefined && v.target_dc.length > 0), {
     message: 'target_dc is required for Transfer',
   });
+
+export const OWNER_TEAMS = ['Space planning', 'Product development', 'DC operations'] as const;
+
+export const HandoffNote = z.object({
+  scope_key: text(200),
+  owner_team: z.enum(OWNER_TEAMS),
+  text: text(400),
+});

@@ -54,16 +54,42 @@ CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.v_need_label_json AS
 SELECT to_json(map_from_arrays(collect_list(label), collect_list(description))) AS labels_json
 FROM {{catalog}}.{{schema}}.need_state_label WHERE status = 'Active';
 
-CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.v_asof AS
-SELECT max(business_date) AS asof FROM {{catalog}}.{{schema}}.src_sales_line;
+-- As-of date: the last full trading day, not simply the latest sales line. Stray test loads can sit months after the
+-- last full day, and a 52-week window ending on one of them compares a near-empty year with a full one.
+-- A day is full when both the products sold and the lines that day reach asof_min_day_ratio of the 90th-percentile day
+-- in the last 400 days (a partial last day can still show many products; A15 checks lines).
+-- workbench_config key asof_override (YYYY-MM-DD) wins when set. Every window below ends on v_asof (<= asof).
+INSERT INTO {{catalog}}.{{schema}}.workbench_config (key, value, note)
+SELECT s.key, s.value, s.note FROM (SELECT * FROM VALUES
+  ('asof_min_day_ratio', '0.5', 'A day counts toward the as-of date only if its product count is at least this share of the 90th-percentile day'),
+  ('asof_override', '', 'Fixed as-of date (YYYY-MM-DD). Empty means derive it from the sales lines')
+) AS s(key, value, note)
+LEFT ANTI JOIN {{catalog}}.{{schema}}.workbench_config t ON t.key = s.key;
 
--- ============ 2. sales base and active products ============
--- product x day, last two years. Every aggregate below reads this small table, not the line-level source.
+CREATE OR REPLACE TABLE {{catalog}}.{{schema}}.sales_day_volume AS
+SELECT business_date, count(DISTINCT product_id) AS products, count(*) AS lines
+FROM {{catalog}}.{{schema}}.src_sales_line
+WHERE business_date > (SELECT max(business_date) FROM {{catalog}}.{{schema}}.src_sales_line) - 1100
+GROUP BY business_date;
+
+CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.v_asof AS
+WITH d AS (
+  SELECT * FROM {{catalog}}.{{schema}}.sales_day_volume
+  WHERE business_date > (SELECT max(business_date) FROM {{catalog}}.{{schema}}.sales_day_volume) - 400
+),
+p AS (SELECT percentile_approx(products, 0.9) AS p90, percentile_approx(lines, 0.9) AS l90 FROM d),
+r AS (SELECT coalesce(max(CASE WHEN key = 'asof_min_day_ratio' THEN CAST(value AS DOUBLE) END), 0.5) AS ratio,
+        max(CASE WHEN key = 'asof_override' AND value <> '' THEN CAST(value AS DATE) END) AS override_date
+      FROM {{catalog}}.{{schema}}.workbench_config)
+SELECT coalesce(r.override_date, (SELECT max(d.business_date) FROM d CROSS JOIN p WHERE d.products >= p.p90 * r.ratio AND d.lines >= p.l90 * r.ratio)) AS asof
+FROM r;
+
+-- product x day, last two years up to the as-of date. Every aggregate below reads this small table, not the line-level source.
 CREATE OR REPLACE TABLE {{catalog}}.{{schema}}.product_day_sales AS
 SELECT s.product_id, s.business_date,
   sum(s.quantity) AS units, sum(s.net_sales) AS net_sales, sum(s.item_cost) AS item_cost
 FROM {{catalog}}.{{schema}}.src_sales_line s CROSS JOIN {{catalog}}.{{schema}}.v_asof a
-WHERE s.business_date > a.asof - 730
+WHERE s.business_date > a.asof - 730 AND s.business_date <= a.asof
 GROUP BY s.product_id, s.business_date;
 
 -- store to distribution centre. Synthetic assumption for the demo: stores are served by the DC for their region.
@@ -201,7 +227,7 @@ an AS (
 buys AS (
   SELECT s.customer_id, s.product_id, s.business_date
   FROM {{catalog}}.{{schema}}.src_sales_line s CROSS JOIN {{catalog}}.{{schema}}.v_asof a
-  WHERE s.is_identified AND s.transaction_type = 'S' AND s.business_date > a.asof - 365
+  WHERE s.is_identified AND s.transaction_type = 'S' AND s.business_date > a.asof - 365 AND s.business_date <= a.asof
     AND s.product_id IN (SELECT product_id FROM rp UNION SELECT product_id FROM an)
 )
 SELECT DISTINCT r.product_id
@@ -511,7 +537,7 @@ WITH s AS (
   FROM {{catalog}}.{{schema}}.src_sales_line sl
   JOIN {{catalog}}.{{schema}}.v_active_product p ON p.product_id = sl.product_id
   CROSS JOIN {{catalog}}.{{schema}}.v_asof a
-  WHERE sl.business_date > a.asof - 728
+  WHERE sl.business_date > a.asof - 728 AND sl.business_date <= a.asof
 )
 SELECT category_name, channel, is_owned,
   sum(CASE WHEN period = '52w' THEN net_sales END) AS net52,

@@ -22,6 +22,8 @@ export function SwapPanels({ swap: s, labels, cancel }: Props) {
   const matches = attrs.filter(([, a, b]) => a !== null && a === b).length;
   const ratio = s.own_units52 && s.tp_units52 ? (s.tp_units52 / s.own_units52).toFixed(1) : null;
   const dir = (v: number) => (v > 0 ? 'up' : 'down');
+  // A negative margin on either product means the cost data is wrong, so the index is hidden rather than shown.
+  const costLooksWrong = (s.tp_margin_pct ?? 0) < 0 || (s.own_margin_pct ?? 0) < 0;
 
   return (
     <div className="dgrid">
@@ -100,7 +102,15 @@ export function SwapPanels({ swap: s, labels, cancel }: Props) {
         <div className="h">
           Margin index <i>other brand = 100</i>
         </div>
-        {s.margin_index === null ? (
+        {costLooksWrong ? (
+          <div
+            className="none"
+            title="Cost data looks wrong: one of these products shows a negative margin, so the index is not shown."
+            aria-label="Margin index n/a. Cost data looks wrong."
+          >
+            n/a
+          </div>
+        ) : s.margin_index === null ? (
           <div className="none">Not in data for this pair.</div>
         ) : (
           <>

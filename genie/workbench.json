@@ -30,9 +30,17 @@
     "wb_opportunities",
     "wb_opportunity_candidates",
     "wb_lots",
-    "wb_cancel_mix"
+    "wb_cancel_mix",
+    "wb_category_price",
+    "wb_pair_price",
+    "wb_gap_deals",
+    "wb_lot_plan",
+    "wb_value",
+    "wb_product",
+    "wb_category_rank",
+    "wb_pair_price_named"
   ],
-  "instructions": "You answer questions for a merchandising and supply executive about the Assortment & Science Workbench. All data is synthetic. Use only the tables listed. Net sales are in currency units; margin_index is owned margin rate divided by third-party margin rate times 100 (third-party equals 100). owned means is_owned = TRUE, which is the GNC private-label flag. Products with a GNC brand and no flag count as third-party: say so when it matters. need_state_tags holds up to two AI tags per product (ai_classify v2.1); band High is 0.90 or above, Medium 0.70 to 0.90, Low below 0.70. Low tags are held and excluded from need growth. equivalent_pairs holds third-party products and candidate owned products. fit is Same use & format, Close alternative or No good match, set by score thresholds on the AI judge score (0 to 2). Say these are judgements, not facts. v_lot_action holds DC-level lots expiring within 90 days: remaining is projected unsold units, risk is that share of units on hand, days is days to expiry, pace is weekly units at the DC. Store-level expiry is not available. Suggested actions are proposals only; nothing changes in ERP or WMS. Keep answers short. Show the measure name and the period in the answer.",
+  "instructions": "ANSWER STYLE (these answers show in a narrow panel next to the decision, so follow this exactly): Write two or three plain, conversational sentences, 70 words at most in total. Lead with the takeaway in the first sentence. Plain text: no markdown, no bold, no dashes as punctuation, no headings, no lists. Never write a table, a bullet list or a heading. Name a product in full once, then by a short name (for example the GNC sticks, the TrueFuel sticks). Never by id. Name at most three products in an answer. Never show pair ids, product ids, hashes, judge scores or column names. Round percentages, shares and margins to whole numbers even when the query returns decimals (write 30%, never 30.49%; write flat for a share change under half a point), prices to cents with the basis (per serving, per count, per 100 g), sales dollars to one decimal in millions or thousands ($4.1M, $860K), units to the nearest hundred or thousand. Fit and price are separate points: the AI judge scores fit (same use and format, close, or no good match), it does not judge price, so never call a swap fair on price. Say the fit, then say how the prices compare and what that means for margin. When the price check fails (price_ok or enough_units_for_price is false), do not quote the price figure; say there is not enough sales with a size to compare prices fairly and suggest the pair prices on each swap. Never mention column or table names. Answer the question as asked without a clarifying question; when it names a category or product, use it. End with the one thing to look at next when it is useful. DATA: You answer questions for a merchandising executive about the Assortment Workbench. Use only the tables listed. Net sales are in US dollars. GNC brands means is_owned = TRUE; everything else is other brands. wb_category: category growth_pct (all brands), our_growth_pct (GNC brands), other_growth_pct, our_share_pct, share_change_pts (GNC share this year minus last year, points). wb_category_rank: how categories are ranked. other_gain_usd is other-brand net sales this year minus last year; pick_rank 1 to 3 are the categories to start with; gaining_share means GNC share is already rising fast there; in_zone means growing faster than the typical category with a GNC share below the typical one. wb_pair_price_named: one row per swap with product names, fit, price per basis for each side (gnc_price_vs_other_pct is how much more or less ours costs), margin for each side and the margin difference in points. Use it for any swap price or margin question. wb_category_price: median price paid per basis for GNC and other brands on paid sale lines in company and franchise stores; when price_ok is false say the category price is not shown and give reason_if_not_ok. wb_gap_deals: other-brand promotions; deal_kind_inferred is inferred from the deal code, say so; active_on_asof means running on the as-of date. wb_lot_plan: units_per_wk is per week; Transfer is suggested only when the target clears its own stock plus the lot before expiry after transit. Days to sell = on_hand / (pace / 7). Suggestions are proposals only; nothing changes in ERP or WMS. wb_swaps and equivalent_pairs: fit is set by thresholds on an AI judge score; call it a judgement, not a fact. Monthly trends: v_trend_month. All data in this space is synthetic.",
   "samples": [
     "Which creatine products are growing and do they have a GNC alternative?",
     "Which hydration products carry low-confidence tags?",
@@ -53,6 +61,34 @@
     [
       "Third-party products with no good owned alternative, by category",
       "SELECT p.category_name, count(*) AS gaps FROM {catalog}.{schema}.equivalent_pairs e JOIN {catalog}.{schema}.v_active_product p ON p.product_id = e.tp_product_id WHERE e.fit = 'No good match' GROUP BY p.category_name ORDER BY gaps DESC"
+    ],
+    [
+      "Closest GNC candidates for other-brand product 1024494, with judge score and why each is not a swap",
+      "SELECT owned_name, owned_brand, owned_form, owned_size, owned_price_band, round(judge_score,2) AS judge_score, fit, why FROM {catalog}.{schema}.wb_opportunity_candidates WHERE tp_product_id = '1024494' ORDER BY rk"
+    ],
+    [
+      "For lot L75790, how many days would it take to sell the units at DC-West at its current pace, and how many days until expiry?",
+      "SELECT lot_number, product_name, dc_name, days_to_expiry, round(on_hand_units) AS units_on_hand, round(units_per_wk, 1) AS units_per_week, round(days_on_hand_here) AS days_to_sell_here, suggested_action, target_dc, round(target_days_to_clear) AS target_days_to_clear, transit_days FROM {catalog}.{schema}.wb_lot_plan WHERE lot_number = 'L75790'"
+    ],
+    [
+      "Why is Beverages & Electrolytes growing, and which other-brand products drive it? Last 52 weeks.",
+      "SELECT c.category_name, round(c.growth_pct) AS category_growth_pct, round(c.our_growth_pct) AS gnc_growth_pct, round(c.other_growth_pct) AS other_brand_growth_pct, p.brand_name, p.product_name, round(p.units52 - p.units_prior, -2) AS unit_gain, round(p.growth_pct) AS product_growth_pct FROM {catalog}.{schema}.wb_category c JOIN {catalog}.{schema}.wb_product p ON p.category_name = c.category_name AND NOT p.is_owned WHERE c.category_name = 'Beverages & Electrolytes' ORDER BY p.units52 - p.units_prior DESC LIMIT 3"
+    ],
+    [
+      "In Protein Powder, how does the median price paid per 100 g for GNC brands compare with other brands?",
+      "SELECT category_name, basis_label, CASE WHEN price_ok THEN round(gnc_median_usd_per_basis, 2) END AS gnc_median_usd, CASE WHEN price_ok THEN round(other_median_usd_per_basis, 2) END AS other_median_usd, CASE WHEN price_ok THEN round(price_index_gnc_vs_other - 100) END AS gnc_vs_other_pct, price_ok, reason_if_not_ok FROM {catalog}.{schema}.wb_category_price WHERE category_name = 'Protein Powder'"
+    ],
+    [
+      "Is the GNC hydration stick a fair swap for the TrueFuel hydration sticks, and how do the prices compare?",
+      "SELECT other_brand_product, gnc_product, fit, price_basis, other_brand_usd_per_basis, gnc_usd_per_basis, gnc_price_vs_other_pct, other_brand_margin_pct, gnc_margin_pct, gnc_margin_vs_other_pts, enough_units_for_price FROM {catalog}.{schema}.wb_pair_price_named WHERE lower(other_brand_product) LIKE '%truefuel%hydration%' ORDER BY other_brand_paid_units_52wk DESC LIMIT 1"
+    ],
+    [
+      "Which categories added the most sales for other brands this year, and where is GNC already gaining share?",
+      "SELECT r.category_name, round(r.other_gain_usd) AS other_brand_gain_usd, round(c.growth_pct) AS growth_pct, round(c.our_share_pct) AS gnc_share_pct, round(r.share_change_pts, 1) AS gnc_share_change_pts, r.gaining_share, r.pick_rank FROM {catalog}.{schema}.wb_category_rank r JOIN {catalog}.{schema}.wb_category c USING (category_name) WHERE r.rank_value IS NOT NULL ORDER BY r.rank_value LIMIT 5"
+    ],
+    [
+      "In Protein Powder, how does the median price paid per 100 g for GNC brands compare with other brands, and is price why other brands are winning?",
+      "SELECT p.category_name, p.basis_label, CASE WHEN p.price_ok THEN round(p.gnc_median_usd_per_basis, 2) END AS gnc_median_usd, CASE WHEN p.price_ok THEN round(p.other_median_usd_per_basis, 2) END AS other_median_usd, CASE WHEN p.price_ok THEN round(p.price_index_gnc_vs_other - 100) END AS gnc_vs_other_pct, round(c.growth_pct) AS category_growth_pct, round(c.our_share_pct) AS gnc_share_pct, round(c.share_change_pts, 1) AS gnc_share_change_pts, p.price_ok, p.reason_if_not_ok FROM {catalog}.{schema}.wb_category_price p JOIN {catalog}.{schema}.wb_category c USING (category_name) WHERE p.category_name = 'Protein Powder'"
     ]
   ],
   "benchmarks": [

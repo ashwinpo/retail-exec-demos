@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AskPanel } from './AskPanel';
 import { useDataLabel } from './dataLabel';
+import { useGenieScope, useOpenGenie } from './genieContext';
 import { setFocusCategory } from './focus';
 import { Bubble } from './charts/Bubble';
 import { Dumbbell } from './charts/Dumbbell';
@@ -18,6 +18,10 @@ export function Home({ model }: Props) {
   const selCat = sel ? model.categories.find((x) => x.category_name === sel) : undefined;
   const selSwaps = sel ? model.swaps.filter((s) => s.category_name === sel).length : 0;
   const selGaps = sel ? model.groups.filter((g) => g.products.some((p) => p.category_name === sel)).length : 0;
+  const openGenie = useOpenGenie();
+  useGenieScope(
+    selCat ? { kind: 'category', category: selCat, swapCount: selSwaps, opportunityCount: selGaps } : null
+  );
   const c = model.counts;
   const top = model.fastest.filter((x) => x.opportunity).slice(0, 2);
   const topNames = top.map((x) => x.category_name).join(' and ');
@@ -68,7 +72,10 @@ export function Home({ model }: Props) {
                 {` grew ${fmtPct(selCat.growth_pct)} and our brands hold ${fmtNum(selCat.our_share_pct)}% of its sales. `}
                 {`${selSwaps} ${selSwaps === 1 ? 'swap' : 'swaps'} and ${selGaps} development ${selGaps === 1 ? 'opportunity' : 'opportunities'} to review.`}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn ask" onClick={openGenie}>
+                  Ask about this
+                </button>
                 {selSwaps > 0 ? (
                   <a className="btn" href="#swaps" onClick={() => setFocusCategory(selCat.category_name)}>
                     {`Review ${selSwaps} ${selSwaps === 1 ? 'swap' : 'swaps'}`}
@@ -157,12 +164,6 @@ export function Home({ model }: Props) {
           }
           out="Chosen actions → Supply Chain proposals"
         />
-      </div>
-
-      <div className="card split">
-        <div className="t">Ask Genie</div>
-        <div className="s2">Questions about the governed tables.</div>
-        <AskPanel chips={false} />
       </div>
 
       <p className="foot">

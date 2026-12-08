@@ -10,7 +10,7 @@ DEST="${1:?usage: publish_private.sh <clone-dir>}"
 
 # Excluded from the published copy: private notes, build output, bundle state, and the design prototypes
 # (the prototypes were drafted against customer dev counts).
-EXCLUDE='^(private/|build/|\.databricks/|apps/workbench-prototype/)'
+EXCLUDE='^(private/|build/|\.databricks/|apps/workbench-prototype/|prototypes/)'
 
 find "$DEST" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 git -C "$SRC" ls-files -z | tr '\0' '\n' | grep -Ev "$EXCLUDE" | (cd "$SRC" && tar cf - -T -) | (cd "$DEST" && tar xf -)

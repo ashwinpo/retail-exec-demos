@@ -171714,6 +171714,16 @@ async function ensureDecisionTables(appkit) {
     decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     payload JSONB NOT NULL DEFAULT '{}'::jsonb
   )`);
+  await appkit.lakebase.query(`CREATE TABLE IF NOT EXISTS app.handoff_note (
+    note_id BIGSERIAL PRIMARY KEY,
+    scope_key TEXT NOT NULL,
+    owner_team TEXT NOT NULL,
+    text TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'genie',
+    who TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    undone_at TIMESTAMPTZ
+  )`);
 }
 var text = (max) => external_exports.string().trim().min(1).max(max);
 var PairDecision = external_exports.object({
@@ -171722,7 +171732,8 @@ var PairDecision = external_exports.object({
   decision: external_exports.enum([
     "approve",
     "reject",
-    "fair_match"
+    "fair_match",
+    "undo"
   ]),
   reason: external_exports.enum([
     "Not a fair match",
@@ -171738,7 +171749,8 @@ var OpportunityDecision = external_exports.object({
   decision: external_exports.enum([
     "shortlist",
     "watch",
-    "pass"
+    "pass",
+    "undo"
   ]),
   note: external_exports.string().trim().max(2e3).default("")
 });
@@ -171748,11 +171760,22 @@ var LotDecision = external_exports.object({
     "Transfer",
     "Promote in stores",
     "Mark down",
-    "Leave as is"
+    "Leave as is",
+    "Undo"
   ]),
   target_dc: external_exports.string().trim().max(64).optional(),
   reason: external_exports.string().trim().max(400).optional()
 }).refine((v2) => v2.action !== "Transfer" || v2.target_dc !== void 0 && v2.target_dc.length > 0, { message: "target_dc is required for Transfer" });
+var OWNER_TEAMS = [
+  "Space planning",
+  "Product development",
+  "DC operations"
+];
+var HandoffNote = external_exports.object({
+  scope_key: text(200),
+  owner_team: external_exports.enum(OWNER_TEAMS),
+  text: text(400)
+});
 
 // node_modules/@databricks/appkit/dist/shared/src/sql/helpers.js
 var NUMERIC_LITERAL_RE = /^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
@@ -194633,6 +194656,45 @@ function registerWorkbenchRoutes(appkit) {
         fail(res, 502, "Save failed");
       }
     });
+    app.get("/api/handoff-notes", async (_req, res) => {
+      try {
+        const r3 = await appkit.lakebase.query(`SELECT note_id, scope_key, owner_team, text, source, who, created_at FROM app.handoff_note WHERE undone_at IS NULL ORDER BY note_id`);
+        res.json({ rows: r3.rows });
+      } catch (err) {
+        console.error("[wb] handoff notes read failed", err);
+        fail(res, 502, "Hand-off notes unavailable");
+      }
+    });
+    app.post("/api/handoff-notes", async (req, res) => {
+      const actor = who(req);
+      if (!actor) return fail(res, 401, "Sign in through Databricks to save decisions");
+      const v2 = HandoffNote.safeParse(req.body);
+      if (!v2.success) return fail(res, 400, v2.error.issues[0]?.message ?? "Invalid note");
+      try {
+        const r3 = await appkit.lakebase.query(`INSERT INTO app.handoff_note (scope_key, owner_team, text, who) VALUES ($1, $2, $3, $4) RETURNING note_id, created_at`, [
+          v2.data.scope_key,
+          v2.data.owner_team,
+          v2.data.text,
+          actor
+        ]);
+        res.json(r3.rows[0]);
+      } catch (err) {
+        console.error("[wb] handoff note write failed", err);
+        fail(res, 502, "Save failed");
+      }
+    });
+    app.post("/api/handoff-notes/:id/undo", async (req, res) => {
+      if (!who(req)) return fail(res, 401, "Sign in through Databricks to save decisions");
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return fail(res, 400, "Invalid note id");
+      try {
+        await appkit.lakebase.query(`UPDATE app.handoff_note SET undone_at = now() WHERE note_id = $1 AND undone_at IS NULL`, [id]);
+        res.json({ ok: true });
+      } catch (err) {
+        console.error("[wb] handoff note undo failed", err);
+        fail(res, 502, "Undo failed");
+      }
+    });
     app.get("/api/activity", async (_req, res) => {
       try {
         const r3 = await appkit.lakebase.query(`SELECT * FROM (
@@ -194641,6 +194703,8 @@ function registerWorkbenchRoutes(appkit) {
              SELECT 'opportunity', decision, note, opp_key, who, decided_at FROM ${DECISION_TABLES.opportunity}
              UNION ALL
              SELECT 'lot', action, reason, lot_id, who, decided_at FROM ${DECISION_TABLES.lot}
+             UNION ALL
+             SELECT 'note', CASE WHEN undone_at IS NULL THEN 'note' ELSE 'note undone' END, text, scope_key, who, created_at FROM app.handoff_note
            ) a ORDER BY decided_at DESC LIMIT 100`);
         res.json({ rows: r3.rows });
       } catch (err) {

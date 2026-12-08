@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RED } from '../constants';
 import { fmtNum } from '../format';
 import type { Category } from '../types';
+import { clampPlot, PLOT_MAX, PLOT_MIN } from './scale';
 
 interface Props {
   rows: Category[];
@@ -22,7 +23,8 @@ export function Bubble({ rows, dark, selected = null, onSelect }: Props) {
   const grid = dark ? '#262C36' : '#EEF0F3';
   const mute = dark ? '#7A828F' : '#8A929E';
   const bg = dark ? '#161A21' : '#fff';
-  const growths = rows.map((r) => r.growth_pct);
+  // Plotted growth is clamped so one outlier cannot stretch the axis. The tooltip keeps the true figure.
+  const growths = rows.map((r) => clampPlot(r.growth_pct));
   const shares = rows.map((r) => r.our_share_pct);
   const maxNet = Math.max(1, ...rows.map((r) => r.net52));
 
@@ -41,7 +43,7 @@ export function Bubble({ rows, dark, selected = null, onSelect }: Props) {
   const points = rows
     .map((r) => ({
       name: r.category_name,
-      x: X(r.growth_pct),
+      x: X(clampPlot(r.growth_pct)),
       y: Y(r.our_share_pct),
       r: radius(r.net52),
       hi: r.opportunity,
@@ -231,6 +233,9 @@ export function Bubble({ rows, dark, selected = null, onSelect }: Props) {
           <b>{tip.name}</b>
           <span>{`Growth ${tipRow.growth_pct >= 0 ? '+' : ''}${fmtNum(tipRow.growth_pct)}% · our share ${fmtNum(tipRow.our_share_pct)}%`}</span>
           <span>{`Our brands ${tipRow.our_growth_pct >= 0 ? '+' : ''}${fmtNum(tipRow.our_growth_pct)}% vs other brands ${tipRow.other_growth_pct >= 0 ? '+' : ''}${fmtNum(tipRow.other_growth_pct)}%`}</span>
+          {tipRow.growth_pct > PLOT_MAX || tipRow.growth_pct < PLOT_MIN ? (
+            <span>{`Past the chart edge, drawn at ${tipRow.growth_pct > 0 ? '+' : ''}${tipRow.growth_pct > 0 ? PLOT_MAX : PLOT_MIN}%`}</span>
+          ) : null}
           {onSelect ? <i>{selected === tip.name ? 'Click to clear' : 'Click to select'}</i> : null}
         </div>
       ) : null}

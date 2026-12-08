@@ -102,6 +102,9 @@ function toSwap(r: Row): SwapRow {
     reason: s(r.reason),
     reason_is_ai: b(r.reason_is_ai),
     margin_index: nn(r.margin_index),
+    tp_margin_pct: nn(r.tp_margin_pct),
+    own_margin_pct: nn(r.own_margin_pct),
+    own_product_id: sn(r.own_product_id),
     tp_trend: series(r.tp_trend),
     own_trend: series(r.own_trend),
   };
@@ -157,13 +160,15 @@ function toLot(r: Row): LotRow {
     days: n(r.days),
     on_hand: n(r.on_hand),
     pace: n(r.pace),
+    pace_day: n(r.pace) / 7,
     risk: s(r.risk),
     transfer_to: sn(r.transfer_to),
     suggested_action: s(r.suggested_action),
     target_dc_id: sn(r.target_dc_id),
     target_pace: nn(r.target_pace),
     target_days: nn(r.target_days),
-    here_days: nn(r.here_days),
+    // pace is per week. Days to sell at this DC = on hand / (pace / 7). Recomputed here, so an old snapshot cannot mislead.
+    here_days: n(r.pace) > 0 ? n(r.on_hand) / (n(r.pace) / 7) : null,
   };
 }
 

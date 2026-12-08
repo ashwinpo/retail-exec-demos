@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AskPanel } from './AskPanel';
 import { ALL_REASONS } from './constants';
+import { useGenieScope, useOpenGenie } from './genieContext';
 import { timeOf } from './format';
 import { useShortcut, type Actions } from './hooks';
 import { isGapReason } from './model';
@@ -21,6 +21,8 @@ interface Props {
 export function SwapDetail({ swap: s, labels, cancel, position, inOpenView, keysOn, actions, onDone }: Props) {
   const [reasonsOpen, setReasonsOpen] = useState(false);
   const d = s.decision;
+  const openGenie = useOpenGenie();
+  useGenieScope({ kind: 'swap', swap: s });
 
   const approve = () => {
     void actions.decidePair(s, 'approve');
@@ -53,10 +55,6 @@ export function SwapDetail({ swap: s, labels, cancel, position, inOpenView, keys
       </div>
       <div className="dbody">
         <SwapPanels swap={s} labels={labels} cancel={cancel} />
-        <div className="dsec">
-          <div className="h">Ask Genie about this swap</div>
-          <AskPanel />
-        </div>
         {d ? (
           <div className="dsec">
             <DecidedLine decision={d} />
@@ -78,6 +76,9 @@ export function SwapDetail({ swap: s, labels, cancel, position, inOpenView, keys
         </button>
         <button type="button" className="btn" aria-expanded={reasonsOpen} onClick={() => setReasonsOpen((o) => !o)}>
           Reject<kbd>R</kbd>
+        </button>
+        <button type="button" className="btn ask" onClick={openGenie}>
+          Ask about this
         </button>
         <span className="sp" />
         <button type="button" className="btn ghost" onClick={() => onDone(false)}>

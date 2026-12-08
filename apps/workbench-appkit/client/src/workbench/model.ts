@@ -46,7 +46,6 @@ export function weightedGrowth(items: { units: number; growth: number }[]): numb
 function swapFromRow(r: SwapRow, product: OppProduct | undefined, decision: PairDec | null): SwapItem {
   return {
     ...r,
-    own_product_id: null,
     cancel_key: product?.cancel_key || `${r.category_name} · ${r.tp_form}`,
     analyst: false,
     strong: r.fit.startsWith('Same'),
@@ -80,6 +79,8 @@ function swapFromCandidate(p: OppProduct, c: Candidate, decision: PairDec): Swap
     reason: `Confirmed as a fair match by an analyst, overruling the pairing run: ${c.why}`,
     reason_is_ai: c.why_is_ai,
     margin_index: null,
+    tp_margin_pct: null,
+    own_margin_pct: null,
     tp_trend: null,
     own_trend: null,
     own_product_id: c.owned_product_id,
@@ -188,6 +189,11 @@ export function buildModel(raw: RawData, dec: DecisionState): Model {
   const lots: LotItem[] = raw.lots.map((l) => ({ ...l, decision: lotDecisions[l.lot_id] ?? null }));
 
   const chartCount = raw.categories[0]?.chart_categories || FALLBACK_CHART_COUNT;
+  const chartSet = raw.categories
+    .filter((c) => c.growth_ok)
+    .sort((a, b) => a.net_rank - b.net_rank)
+    .slice(0, chartCount);
+  const byGrowth = [...chartSet].sort((a, b) => b.growth_pct - a.growth_pct);
   const counts: Counts = {
     active: raw.kpi.active_products,
     tagged: raw.kpi.tagged_products,
@@ -207,16 +213,13 @@ export function buildModel(raw: RawData, dec: DecisionState): Model {
     kpi: raw.kpi,
     monthLabels: monthLabels(raw.kpi.asof),
     categories: raw.categories,
-    // Categories without prior-year sales have no growth figure, so they stay off the growth charts.
-    fastest: raw.categories.filter((c) => c.growth_ok).sort((a, b) => a.growth_rank - b.growth_rank),
-    bubble: raw.categories
-      .filter((c) => c.growth_ok)
-      .sort((a, b) => a.net_rank - b.net_rank)
-      .slice(0, chartCount),
-    dumbbell: raw.categories
-      .filter((c) => c.growth_ok && c.split_ok)
-      .sort((a, b) => a.growth_rank - b.growth_rank)
-      .slice(0, DUMBBELL_COUNT),
+    // One chart set drives the bubble, the dumbbell and every "fastest" line of copy. It is the top categories by
+    // sales (chart_categories), so a tiny category with a huge growth figure cannot take over the charts or the text.
+    // Categories without prior-year sales have no growth figure, so they stay out.
+    bubble: chartSet,
+    // Fastest first, within the chart set only.
+    fastest: byGrowth,
+    dumbbell: byGrowth.filter((c) => c.split_ok).slice(0, DUMBBELL_COUNT),
     growthTable: [...raw.categories].sort((a, b) => b.growth_pct - a.growth_pct),
     needGrowth: needGrowth(raw),
     swaps,

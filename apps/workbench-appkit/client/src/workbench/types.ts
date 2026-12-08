@@ -63,6 +63,10 @@ export interface SwapRow {
   reason: string;
   reason_is_ai: boolean;
   margin_index: number | null;
+  /** Margin % of each product in the category data. Negative means cost data looks wrong. */
+  tp_margin_pct: number | null;
+  own_margin_pct: number | null;
+  own_product_id: string | null;
   tp_trend: number[] | null;
   own_trend: number[] | null;
 }
@@ -112,7 +116,10 @@ export interface LotRow {
   dc: string;
   days: number;
   on_hand: number;
+  /** Units per WEEK at the DC. */
   pace: number;
+  /** Units per DAY at the DC (pace / 7). */
+  pace_day: number;
   risk: string;
   transfer_to: string | null;
   suggested_action: string;
@@ -178,7 +185,6 @@ export interface RawData {
 
 /** A swap row in the queue: a pairing run row, or a candidate promoted by an analyst. */
 export interface SwapItem extends SwapRow {
-  own_product_id: string | null;
   cancel_key: string;
   analyst: boolean;
   strong: boolean;

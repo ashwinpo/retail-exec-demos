@@ -3,6 +3,7 @@ import { CancelPanel } from './CancelPanel';
 import { CandidateTable } from './CandidateTable';
 import { LAUNCH_COST_PTS } from './constants';
 import { fmtNum, fmtPct, timeOf } from './format';
+import { useGenieScope, useOpenGenie } from './genieContext';
 import { useShortcut, type Actions } from './hooks';
 import type { Candidate, CancelRow, OppGroup, OppKind } from './types';
 
@@ -44,6 +45,12 @@ export function OpportunityDetail({
   const d = g.decision;
   const [choice, setChoice] = useState<OppKind>(d?.decision ?? 'shortlist');
   const [note, setNote] = useState(d?.note ?? '');
+  const openGenie = useOpenGenie();
+  // The largest product in the group stands for it, with its closest GNC candidates.
+  const top = g.products[0];
+  useGenieScope(
+    top ? { kind: 'opportunity', group: g, product: top, candidates: candidates[top.tp_product_id] ?? [] } : null
+  );
 
   const save = (kind: OppKind, text: string) => {
     void actions.saveOpp(g.key, kind, text);
@@ -170,6 +177,9 @@ export function OpportunityDetail({
       <div className="dact">
         <button type="button" className="btn ok" onClick={() => save(choice, note)}>
           Save decision
+        </button>
+        <button type="button" className="btn ask" onClick={openGenie}>
+          Ask about this
         </button>
         <span className="sp" />
         <button type="button" className="btn ghost" onClick={() => onDone(false)}>

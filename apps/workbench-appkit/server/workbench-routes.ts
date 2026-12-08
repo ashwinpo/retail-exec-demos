@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Application, Request, Response } from 'express';
 import { sql } from '@databricks/appkit';
-import { DECISION_TABLES, LotDecision, OpportunityDecision, PairDecision } from './decisions';
+import { DECISION_TABLES, HandoffNote, LotDecision, OpportunityDecision, PairDecision } from './decisions';
 import type { AppKitLike } from './types';
 
 const SCHEMA = process.env.WB_SCHEMA ?? 'gnc_exec_mirror.dbx_exec_demo';
@@ -130,6 +130,52 @@ export function registerWorkbenchRoutes(appkit: AppKitLike): void {
       }
     });
 
+    app.get('/api/handoff-notes', async (_req, res) => {
+      try {
+        const r = await appkit.lakebase.query(
+          `SELECT note_id, scope_key, owner_team, text, source, who, created_at FROM app.handoff_note WHERE undone_at IS NULL ORDER BY note_id`
+        );
+        res.json({ rows: r.rows });
+      } catch (err) {
+        console.error('[wb] handoff notes read failed', err);
+        fail(res, 502, 'Hand-off notes unavailable');
+      }
+    });
+
+    app.post('/api/handoff-notes', async (req, res) => {
+      const actor = who(req);
+      if (!actor) return fail(res, 401, 'Sign in through Databricks to save decisions');
+      const v = HandoffNote.safeParse(req.body);
+      if (!v.success) return fail(res, 400, v.error.issues[0]?.message ?? 'Invalid note');
+      try {
+        const r = await appkit.lakebase.query(
+          `INSERT INTO app.handoff_note (scope_key, owner_team, text, who) VALUES ($1, $2, $3, $4) RETURNING note_id, created_at`,
+          [v.data.scope_key, v.data.owner_team, v.data.text, actor]
+        );
+        res.json(r.rows[0]);
+      } catch (err) {
+        console.error('[wb] handoff note write failed', err);
+        fail(res, 502, 'Save failed');
+      }
+    });
+
+    app.post('/api/handoff-notes/:id/undo', async (req, res) => {
+      const actor = who(req);
+      if (!actor) return fail(res, 401, 'Sign in through Databricks to save decisions');
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return fail(res, 400, 'Invalid note id');
+      try {
+        await appkit.lakebase.query(
+          `UPDATE app.handoff_note SET undone_at = now() WHERE note_id = $1 AND undone_at IS NULL`,
+          [id]
+        );
+        res.json({ ok: true });
+      } catch (err) {
+        console.error('[wb] handoff note undo failed', err);
+        fail(res, 502, 'Undo failed');
+      }
+    });
+
     app.get('/api/activity', async (_req, res) => {
       try {
         const r = await appkit.lakebase.query(
@@ -139,6 +185,8 @@ export function registerWorkbenchRoutes(appkit: AppKitLike): void {
              SELECT 'opportunity', decision, note, opp_key, who, decided_at FROM ${DECISION_TABLES.opportunity}
              UNION ALL
              SELECT 'lot', action, reason, lot_id, who, decided_at FROM ${DECISION_TABLES.lot}
+             UNION ALL
+             SELECT 'note', CASE WHEN undone_at IS NULL THEN 'note' ELSE 'note undone' END, text, scope_key, who, created_at FROM app.handoff_note
            ) a ORDER BY decided_at DESC LIMIT 100`
         );
         res.json({ rows: r.rows });

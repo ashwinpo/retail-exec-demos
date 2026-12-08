@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HBars } from './charts/Bars';
 import { AMBER, GREEN, TRANSIT_DAYS } from './constants';
 import { fmtNum, timeOf } from './format';
+import { useGenieScope, useOpenGenie } from './genieContext';
 import { useShortcut, type Actions } from './hooks';
 import { lotChoices, lotDecisionLabel, lotSuggestedIndex } from './choices';
 import type { LotItem } from './types';
@@ -17,6 +18,8 @@ interface Props {
 
 export function LotDetail({ lot, position, inOpenView, keysOn, actions, onDone }: Props) {
   const choices = lotChoices(lot);
+  const openGenie = useOpenGenie();
+  useGenieScope({ kind: 'lot', lot });
   const [pick, setPick] = useState(() => lotSuggestedIndex(lot));
   const d = lot.decision;
   const here = lot.here_days ?? 0;
@@ -93,7 +96,7 @@ export function LotDetail({ lot, position, inOpenView, keysOn, actions, onDone }
             </div>
             <HBars
               items={[
-                { label: lot.dc, value: lot.pace, color: AMBER },
+                { label: lot.dc, value: lot.pace_day, color: AMBER },
                 { label: dest, value: lot.target_pace ?? 0, color: GREEN },
               ]}
             />
@@ -116,6 +119,9 @@ export function LotDetail({ lot, position, inOpenView, keysOn, actions, onDone }
         </select>
         <button type="button" className="btn ok" onClick={propose}>
           Propose<kbd>A</kbd>
+        </button>
+        <button type="button" className="btn ask" onClick={openGenie}>
+          Ask about this
         </button>
         <span className="sp" />
         <button type="button" className="btn ghost" onClick={() => onDone(false)}>

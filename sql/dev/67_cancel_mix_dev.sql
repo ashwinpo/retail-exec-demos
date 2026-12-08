@@ -26,6 +26,13 @@ WITH prod AS (
       WHEN lower(p.product_name) RLIKE '\\b(powder|greens)\\b' THEN 'Powder'
       WHEN lower(p.product_name) RLIKE '\\b(ready to drink|rtd|drink|shot|cans)\\b' OR p.size_unit IN ('ML', 'FZ') THEN 'Liquid'
       WHEN lower(p.product_name) RLIKE '\\b(sticks?|packets?)\\b' OR p.size_unit = 'PK' THEN 'Stick pack'
+      -- Category defaults before the size-unit fallbacks: single cans, bars and snacks are sold as 1 CT and must not read as Capsule.
+    -- Matched by pattern, not exact name: dev says Beverages, Bars, Snacks; the mirror says Beverages & Electrolytes,
+    -- Protein Bars & Shakes, Healthy Snacks. A05 in 69_workbench_assertions.sql fails the build if this drifts.
+      WHEN lower(p.category_name) RLIKE '^beverage' THEN CASE WHEN p.size_unit IN ('LB', 'SV', 'GM') OR lower(p.product_name) RLIKE '\\b(mix|powder)\\b' THEN 'Powder' ELSE 'Liquid' END
+      WHEN lower(p.category_name) RLIKE '\\bbars?\\b' THEN CASE WHEN lower(p.product_name) RLIKE '\\bbars?\\b' THEN 'Bar'
+        WHEN lower(p.product_name) RLIKE '\\b(cookies?|ckie|cke|bites?|cups?|chips?)\\b' THEN 'Snack' ELSE 'Bar' END
+      WHEN lower(p.category_name) RLIKE 'snack' THEN 'Snack'
       WHEN lower(p.product_name) RLIKE '\\bbars?\\b' OR p.size_unit = 'BR' THEN 'Bar'
       WHEN lower(p.product_name) RLIKE '\\b(chips?|snacks?)\\b' THEN 'Snack'
       WHEN p.size_unit IN ('LB', 'OZ', 'SV', 'GM') THEN 'Powder'

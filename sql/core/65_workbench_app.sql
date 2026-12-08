@@ -14,7 +14,8 @@ INSERT INTO {{catalog}}.{{schema}}.workbench_config (key, value, note)
 SELECT s.key, s.value, s.note FROM (SELECT * FROM VALUES
   ('opp_growth_min', '10', 'Category growth (%) at or above which a category is an opportunity when our share is below opp_share_max'),
   ('opp_share_max', '25', 'Our share of category sales (%) below which a fast-growing category is an opportunity'),
-  ('chart_categories', '10', 'Categories on the growth vs share chart, by sales')
+  ('chart_categories', '10', 'Categories on the growth vs share chart, by sales'),
+  ('split_min_prior', '50000', 'Prior-year net sales each side (ours and other brands) needs before a category shows on the share-shift chart')
 ) AS s(key, value, note)
 LEFT ANTI JOIN {{catalog}}.{{schema}}.workbench_config t ON t.key = s.key;
 
@@ -24,7 +25,8 @@ SELECT
   max(CASE WHEN key = 'judge_close_threshold' THEN CAST(value AS DOUBLE) END) AS close_min,
   max(CASE WHEN key = 'opp_growth_min' THEN CAST(value AS DOUBLE) END) AS opp_growth_min,
   max(CASE WHEN key = 'opp_share_max' THEN CAST(value AS DOUBLE) END) AS opp_share_max,
-  max(CASE WHEN key = 'chart_categories' THEN CAST(value AS INT) END) AS chart_categories
+  max(CASE WHEN key = 'chart_categories' THEN CAST(value AS INT) END) AS chart_categories,
+  max(CASE WHEN key = 'split_min_prior' THEN CAST(value AS DOUBLE) END) AS split_min_prior
 FROM {{catalog}}.{{schema}}.workbench_config;
 
 -- ============ 1. product form, need and price band (derived, not class_name) ============
@@ -39,6 +41,13 @@ SELECT p.product_id,
     WHEN lower(p.product_name) RLIKE '\\b(powder|greens)\\b' THEN 'Powder'
     WHEN lower(p.product_name) RLIKE '\\b(ready to drink|rtd|drink|shot|cans)\\b' OR p.size_unit IN ('ML', 'FZ') THEN 'Liquid'
     WHEN lower(p.product_name) RLIKE '\\b(sticks?|packets?)\\b' OR p.size_unit = 'PK' THEN 'Stick pack'
+    -- Category defaults before the size-unit fallbacks: single cans, bars and snacks are sold as 1 CT and must not read as Capsule.
+    -- Matched by pattern, not exact name: dev says Beverages, Bars, Snacks; the mirror says Beverages & Electrolytes,
+    -- Protein Bars & Shakes, Healthy Snacks. A05 in 69_workbench_assertions.sql fails the build if this drifts.
+    WHEN lower(p.category_name) RLIKE '^beverage' THEN CASE WHEN p.size_unit IN ('LB', 'SV', 'GM') OR lower(p.product_name) RLIKE '\\b(mix|powder)\\b' THEN 'Powder' ELSE 'Liquid' END
+    WHEN lower(p.category_name) RLIKE '\\bbars?\\b' THEN CASE WHEN lower(p.product_name) RLIKE '\\bbars?\\b' THEN 'Bar'
+      WHEN lower(p.product_name) RLIKE '\\b(cookies?|ckie|cke|bites?|cups?|chips?)\\b' THEN 'Snack' ELSE 'Bar' END
+    WHEN lower(p.category_name) RLIKE 'snack' THEN 'Snack'
     WHEN lower(p.product_name) RLIKE '\\bbars?\\b' OR p.size_unit = 'BR' THEN 'Bar'
     WHEN lower(p.product_name) RLIKE '\\b(chips?|snacks?)\\b' THEN 'Snack'
     WHEN p.size_unit IN ('LB', 'OZ', 'SV', 'GM') THEN 'Powder'
@@ -105,7 +114,9 @@ WITH c AS (
     sum(CASE WHEN is_owned THEN net52 ELSE 0 END) AS owned_net52,
     sum(CASE WHEN is_owned THEN net_prior ELSE 0 END) AS owned_prior,
     sum(CASE WHEN NOT is_owned THEN net52 ELSE 0 END) AS other_net52,
-    sum(CASE WHEN NOT is_owned THEN net_prior ELSE 0 END) AS other_prior
+    sum(CASE WHEN NOT is_owned THEN net_prior ELSE 0 END) AS other_prior,
+    sum(CASE WHEN NOT is_owned THEN units52 ELSE 0 END) AS other_units52,
+    sum(CASE WHEN NOT is_owned THEN units_prior ELSE 0 END) AS other_units_prior
   FROM {{catalog}}.{{schema}}.wb_product GROUP BY category_name
 ),
 r AS (
@@ -119,11 +130,17 @@ r AS (
 SELECT r.category_name, r.division_name, r.net52, r.net_prior, r.growth_pct, r.our_share_pct,
   r.our_growth_pct, r.other_growth_pct,
   coalesce(r.net_prior > 0, false) AS growth_ok,
-  coalesce(r.owned_prior > 0 AND r.other_prior > 0, false) AS split_ok,
+  coalesce(r.owned_prior >= greatest(coalesce(t.split_min_prior, 0), 0.01)
+    AND r.other_prior >= greatest(coalesce(t.split_min_prior, 0), 0.01), false) AS split_ok,
   coalesce(r.growth_pct >= t.opp_growth_min AND r.our_share_pct < t.opp_share_max, false) AS opportunity,
   row_number() OVER (ORDER BY r.net52 DESC) AS net_rank,
   row_number() OVER (ORDER BY r.growth_pct DESC NULLS LAST) AS growth_rank,
-  t.chart_categories
+  t.chart_categories,
+  -- v2 ranking inputs (70_workbench_price.sql): net sales USD each side, other-brand units, share change in points.
+  r.owned_net52 AS owned_net52_usd, r.owned_prior AS owned_prior_usd, r.other_net52 AS other_net52_usd, r.other_prior AS other_prior_usd,
+  r.other_units52, r.other_units_prior,
+  r.owned_prior / NULLIF(r.net_prior, 0) * 100 AS our_share_prior_pct,
+  r.our_share_pct - r.owned_prior / NULLIF(r.net_prior, 0) * 100 AS share_change_pts
 FROM r CROSS JOIN {{catalog}}.{{schema}}.wb_threshold t;
 
 -- ============ 3. monthly units (last 12 complete months, plus the same months a year earlier) ============
@@ -193,7 +210,7 @@ SELECT r.pair_id, r.tp_product_id, r.own_form, r.fit, r.judge_score, r.same_form
   concat(own.size_qty, ' ', own.size_unit) AS own_size, own.price_band AS own_price_band,
   own.units52 AS own_units52, own.growth_pct AS own_growth_pct, own.margin_pct AS own_margin_pct,
   own.net52 / NULLIF(cat.net52, 0) * 100 AS own_share_pct,
-  round(own.margin_pct / NULLIF(tp.margin_pct, 0) * 100) AS margin_index,
+  CASE WHEN own.margin_pct > 0 AND tp.margin_pct > 0 THEN round(own.margin_pct / tp.margin_pct * 100) END AS margin_index,
   ttp.trend_units AS tp_trend, town.trend_units AS own_trend,
   ttp.months_ahead AS tp_months_ahead
 FROM ranked r
@@ -277,22 +294,40 @@ FROM g2
 LEFT JOIN owned_margin om ON om.category_name = g2.category_name AND om.form = g2.form;
 
 -- ============ 7. expiring lots (High tier, active products) ============
+-- pace is units PER WEEK at the DC (v_lot_action.pace = lot_wk_units). pace_day and the day counts convert it to per day.
 CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.wb_dc_pace_day AS
 SELECT dc_id, product_id, avg(wk_units) / 7 AS pace_day
 FROM {{catalog}}.{{schema}}.dc_pace GROUP BY dc_id, product_id;
 
 CREATE OR REPLACE VIEW {{catalog}}.{{schema}}.wb_lots AS
-SELECT la.lot_id, la.lot_number, la.product_id, coalesce(wp.product_name, la.product) AS product_name,
-  coalesce(la.category, wp.category_name) AS category_name, la.dc_id, la.dc, la.days, la.on_hand,
-  la.pace, la.remaining, la.risk, la.tier, la.transfer_to, la.suggested_action,
-  tdc.dc_id AS target_dc_id, tp.pace_day AS target_pace,
-  la.on_hand / NULLIF(tp.pace_day, 0) AS target_days,
-  la.on_hand / NULLIF(la.pace, 0) AS here_days
-FROM {{catalog}}.{{schema}}.v_lot_action la
-JOIN {{catalog}}.{{schema}}.wb_product wp ON wp.product_id = la.product_id
-LEFT JOIN {{catalog}}.{{schema}}.v_dc tdc ON tdc.dc_name = la.transfer_to
-LEFT JOIN {{catalog}}.{{schema}}.wb_dc_pace_day tp ON tp.dc_id = tdc.dc_id AND tp.product_id = la.product_id
-WHERE la.tier = 'High';
+-- The suggested action is decided here, once, from the day counts the screen shows (v_lot_action only knows that a
+-- target DC has less cover). Transfer only when the target sells the lot at least 5 days before expiry; otherwise
+-- Mark down, and the target is dropped so the screen never offers a transfer the numbers contradict.
+WITH l AS (
+  SELECT la.lot_id, la.lot_number, la.product_id, coalesce(wp.product_name, la.product) AS product_name,
+    coalesce(la.category, wp.category_name) AS category_name, la.dc_id, la.dc, la.days, la.on_hand,
+    la.pace, la.pace / 7.0 AS pace_day, la.remaining, la.risk, la.tier, la.transfer_to AS candidate_dc,
+    tdc.dc_id AS candidate_dc_id, tp.pace_day AS candidate_pace,
+    la.on_hand / NULLIF(tp.pace_day, 0) AS candidate_days,
+    la.on_hand / NULLIF(la.pace / 7.0, 0) AS here_days
+  FROM {{catalog}}.{{schema}}.v_lot_action la
+  JOIN {{catalog}}.{{schema}}.wb_product wp ON wp.product_id = la.product_id
+  LEFT JOIN {{catalog}}.{{schema}}.v_dc tdc ON tdc.dc_name = la.transfer_to
+  LEFT JOIN {{catalog}}.{{schema}}.wb_dc_pace_day tp ON tp.dc_id = tdc.dc_id AND tp.product_id = la.product_id
+  WHERE la.tier = 'High'
+),
+d AS (SELECT l.*, coalesce(l.candidate_days <= l.days - 5, false) AS transfer_ok FROM l)
+SELECT lot_id, lot_number, product_id, product_name, category_name, dc_id, dc, days, on_hand, pace, pace_day,
+  remaining, risk, tier,
+  CASE WHEN transfer_ok THEN candidate_dc END AS transfer_to,
+  CASE WHEN transfer_ok THEN 'Transfer' ELSE 'Mark down' END AS suggested_action,
+  CASE WHEN transfer_ok THEN candidate_dc_id END AS target_dc_id,
+  CASE WHEN transfer_ok THEN candidate_pace END AS target_pace,
+  CASE WHEN transfer_ok THEN candidate_days END AS target_days,
+  here_days,
+  -- Kept so the screen can say why a transfer was not suggested (nearest centre with less cover, and its day count).
+  candidate_dc, candidate_days
+FROM d;
 
 -- ============ 8. why subscribers cancel, by category and form. SYNTHETIC. ============
 -- Shaped like the GNC dev findings. Base shares are the overall mix. Each key gets a fixed multiplier between

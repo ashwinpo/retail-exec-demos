@@ -25,9 +25,12 @@ for line in sql.splitlines():
 if "\n".join(buf).strip(): stmts.append("\n".join(buf).strip())
 import os
 start = int(os.environ.get('START', '1'))
+# ONLY=<regex>: run only the statements whose text matches (for re-applying a few changed statements)
+only = re.compile(os.environ['ONLY'], re.S) if os.environ.get('ONLY') else None
 w = WorkspaceClient(profile=profile)
 for i, s in enumerate(stmts, 1):
     if i < start: continue
+    if only and not only.search(s): continue
     head = " ".join(s.split())[:90]
     t = time.time()
     r = w.statement_execution.execute_statement(statement=s, warehouse_id=wh, wait_timeout="50s")

@@ -8,12 +8,6 @@ export const STAY_REASONS: readonly string[] = ['Shopper would not switch', 'Ven
 
 export const ALL_REASONS: readonly string[] = [...GAP_REASONS, ...STAY_REASONS];
 
-export const ASK_QUESTIONS: readonly string[] = [
-  'Who buys this?',
-  'Has this been tried before?',
-  'What is our price per serving vs theirs?',
-];
-
 /** Cancel themes that are not product-specific. They sit below the specific reasons. */
 export const CAT_TAIL: readonly string[] = ['No reason given', 'Other or unclear'];
 
